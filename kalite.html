@@ -5021,13 +5021,15 @@
   function rpAnalyzeForm(form) {
     const dataRows = kfFormGetRows(form).filter(r => r[6] === 1);
     const tRows = dataRows.filter(r => (r[7] || '').toUpperCase().trim() === 'T');
-    const evet  = tRows.filter(r => r[3] === 'EVET').length;
-    const hata  = tRows.filter(r => r[3] === 'HAYIR').length;
+    // Önce HAYIR denip sonra EVET'e çevrilen madde de hata sayılır (kxHayirMi)
+    const evet  = tRows.filter(r => r[3] === 'EVET' && !kxGiderildi(r)).length;
+    const hata  = tRows.filter(kxHayirMi).length;
     const kd    = tRows.filter(r => r[3] === 'KD').length;
+    const giderilen = tRows.filter(kxGiderildi).length;
     const total = tRows.length;
     const graded = evet + hata; // geçme oranı yalnızca EVET + HAYIR üzerinden (KD hariç)
     const passRate = graded > 0 ? Math.round(evet / graded * 100) : null;
-    return { evet, hata, hayir: hata, kd, total, graded, passRate,
+    return { evet, hata, hayir: hata, kd, total, graded, passRate, giderilen,
       kaynakci:  rpGetKaynakci(form),
       montajci:  rpGetMontajci(form),
       hasAksilik: kfFormGetNotes(form).aksilikler.length > 0 };
@@ -5199,7 +5201,7 @@
       kfFormGetRows(f).filter(r => r[6] === 1 && (r[7] || '').toUpperCase().trim() === 'T').forEach(r => {
         if (!r[0]) return;
         if (!map[r[0]]) map[r[0]] = { aciklama: r[1] || r[0], hayir: 0, graded: 0 };
-        if (r[3] === 'HAYIR') { map[r[0]].hayir++; map[r[0]].graded++; }
+        if (kxHayirMi(r)) { map[r[0]].hayir++; map[r[0]].graded++; }
         else if (r[3] === 'EVET') map[r[0]].graded++;
       });
     });
@@ -5337,13 +5339,13 @@
     const formBlocks = forms.map(f => {
       const a = rpAnalyzeForm(f);
       const tarih = new Date(f.savedAt||f.updatedAt).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'});
-      // Sadece T tipinde HAYIR olan satırlar
-      const hatalar = kfFormGetRows(f).filter(r => r[6]===1 && (r[7]||'').toUpperCase().trim()==='T' && r[3]==='HAYIR');
+      // Sadece T tipinde HAYIR olan satırlar (sonradan EVET'e çevrilenler dahil)
+      const hatalar = kfFormGetRows(f).filter(r => (r[7]||'').toUpperCase().trim()==='T' && kxHayirMi(r));
       const hataHtml = hatalar.length === 0
         ? `<div style="font-size:11px;color:#16a34a;padding:4px 0;">✅ Bu formda hata yok</div>`
         : hatalar.map(r => `<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid #f3f4f6;">
             <span style="font-size:10px;font-weight:800;color:#dc2626;background:#fee2e2;border-radius:4px;padding:2px 6px;white-space:nowrap;flex-shrink:0;">${r[0]||'—'}</span>
-            <span style="font-size:11px;color:#374151;">${r[1]||''}</span>
+            <span style="font-size:11px;color:#374151;">${r[1]||''}${kxGiderildi(r) ? ` <span style="display:inline-block;font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;border-radius:4px;padding:1px 6px;white-space:nowrap;">giderildi → ${kxGiderildi(r)}</span>` : ''}</span>
             <span style="font-size:10px;color:#9ca3af;white-space:nowrap;flex-shrink:0;">${r[2]||''}</span>
           </div>`).join('');
       const bc = a.passRate===null?'#9ca3af':a.passRate>=90?'#16a34a':a.passRate>=70?'#d97706':'#dc2626';
@@ -5396,14 +5398,14 @@
     const a = rpAnalyzeForm(f);
     const tarih = new Date(f.savedAt||f.updatedAt).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const trs = kfFormGetRows(f).filter(r=>r[6]===1&&r[0]).map(r => {
-      const s=r[3]||'—'; const c=s==='HAYIR'?'#dc2626':s==='EVET'?'#16a34a':'#6b7280';
+      const g=kxGiderildi(r); const s=g?'HAYIR → '+g:(r[3]||'—'); const c=(g||s==='HAYIR')?'#dc2626':s==='EVET'?'#16a34a':'#6b7280';
       return `<tr><td style="font-weight:600;color:#374151;white-space:nowrap;">${kfHEsc(r[0])}</td><td>${kfHEsc(r[1]||'')}</td><td style="text-align:center;">${kfHEsc(r[2]||'')}</td><td style="text-align:center;font-weight:700;color:${c};">${kfHEsc(s)}</td></tr>`;
     }).join('');
     const pc2 = a.passRate===null?'#6b7280':a.passRate>=80?'#16a34a':a.passRate>=60?'#d97706':'#dc2626';
     const fn = kfFormGetNotes(f);
     const aks = fn.aksilikler.map(t=>`<div style="padding:5px 10px;background:#fff1f1;border-radius:6px;margin-bottom:4px;font-size:12px;color:#991b1b;">⚠️ ${kfHEsc(t)}</div>`).join('');
     const rev = fn.revizeler.map(t=>`<div style="padding:5px 10px;background:#eff6ff;border-radius:6px;margin-bottom:4px;font-size:12px;color:#1e40af;">🔧 ${kfHEsc(t)}</div>`).join('');
-    const stats = [['%'+(a.passRate??'—'),'Geçme',pc2],[''+a.evet,'EVET','#16a34a'],[''+a.hata,'Hata',a.hata>0?'#dc2626':'#9ca3af'],[''+a.kd,'KD','#6b7280'],[a.kaynakci||'—','Kaynakçı','#374151'],[a.montajci||'—','Montajcı','#374151']]
+    const stats = [['%'+(a.passRate??'—'),'Geçme',pc2],[''+a.evet,'EVET','#16a34a'],[''+a.hata,a.giderilen?'Hata ('+a.giderilen+' giderildi)':'Hata',a.hata>0?'#dc2626':'#9ca3af'],[''+a.kd,'KD','#6b7280'],[a.kaynakci||'—','Kaynakçı','#374151'],[a.montajci||'—','Montajcı','#374151']]
       .map(([v,l,c])=>`<div style="background:#f9fafb;border-radius:8px;padding:8px 12px;flex:1;min-width:80px;text-align:center;"><div style="font-size:20px;font-weight:900;color:${c};">${v}</div><div style="font-size:10px;color:#6b7280;font-weight:700;text-transform:uppercase;">${l}</div></div>`).join('');
     document.getElementById('rp-mbox').innerHTML = `
       <div style="background:#dc2626;color:#fff;padding:15px 18px;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-between;">
@@ -5466,12 +5468,14 @@
       ws['!cols'] = rows[0].map((h, i) => ({ wch: i === 2 ? 28 : Math.max(10, String(h).length + 2) }));
       XLSX.utils.book_append_sheet(wb, ws, '\u00D6zet');
       // Her HAYIR maddesi ayr\u0131 sat\u0131r \u2014 uygunsuzluk listesi
-      const nc = [['Tarih','Model','Form Ad\u0131 / Seri No','KOD','A\u00E7\u0131klama','Grup','Kaynak\u00E7\u0131','Montajc\u0131']];
+      // Sonradan EVET'e \u00E7evrilen HAYIR da listelenir; Sonu\u00E7 s\u00FCtunu "HAYIR \u2192 EVET" yazar
+      const nc = [['Tarih','Model','Form Ad\u0131 / Seri No','KOD','A\u00E7\u0131klama','Grup','Sonu\u00E7','Kaynak\u00E7\u0131','Montajc\u0131']];
       filtered.forEach(f => {
         const a = rpAnalyzeForm(f);
-        kfFormGetRows(f).filter(r => r[6] === 1 && r[3] === 'HAYIR').forEach(r => {
+        kfFormGetRows(f).filter(kxHayirMi).forEach(r => {
+          const g = kxGiderildi(r);
           nc.push([new Date(f.savedAt||f.updatedAt).toLocaleDateString('tr-TR'), f.modelLabel||'', f.name||'',
-            r[0]||'', r[1]||'', r[2]||'', a.kaynakci, a.montajci]);
+            r[0]||'', r[1]||'', r[2]||'', g ? 'HAYIR \u2192 ' + g : 'HAYIR', a.kaynakci, a.montajci]);
         });
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(nc), 'Uygunsuzluklar');
@@ -6081,7 +6085,8 @@
     const SPECIAL = ['K9011', 'K9012', 'K9013']; // personel — bilgi kutusunda gösterilir
     const tRows = rows.filter(r => String(r[7] || '').toUpperCase().trim() === 'T');
     // KD sayı kutularında da olabilir (ölçüm o makinede yok) — onlar da sayılır
-    const cnt = v => (v === 'KD' ? rows : tRows).filter(r => String(r[3] || '').trim() === v).length;
+    // Önce HAYIR, sonra EVET: HAYIR sayılır (kxHayirMi), EVET'ten düşülür
+    const cnt = v => (v === 'KD' ? rows : tRows).filter(r => v === 'HAYIR' ? kxHayirMi(r) : String(r[3] || '').trim() === v && !kxGiderildi(r)).length;
     const pr = kfFormProgress(doc.rows);
     // Fotoğraf sırası: tablo sırası, genel fotoğraflar en sonda → F1, F2…
     const order = {};
@@ -6095,9 +6100,9 @@
     let body = '', lastG = null;
     rows.filter(r => !SPECIAL.includes(String(r[0]).toUpperCase().trim())).forEach(r => {
       if ((r[2] || '') !== lastG) { lastG = r[2] || ''; body += `<tr class="kp-g"><td colspan="5">${esc(lastG || '—')}</td></tr>`; }
-      const s = String(r[3] || '').trim();
-      body += `<tr class="${s === 'HAYIR' ? 'kp-no' : ''}"><td class="kp-kod">${esc(r[0])}</td><td>${esc(r[1] || '')}</td>`
-        + `<td class="kp-res">${s ? esc(s) : '<span class="kp-empty">—</span>'}</td><td>${esc(r[4] || '')}</td>`
+      const s = String(r[3] || '').trim(), gid = kxGiderildi(r);
+      body += `<tr class="${s === 'HAYIR' || gid ? 'kp-no' : ''}"><td class="kp-kod">${esc(r[0])}</td><td>${esc(r[1] || '')}</td>`
+        + `<td class="kp-res">${gid ? 'HAYIR → ' + esc(gid) : s ? esc(s) : '<span class="kp-empty">—</span>'}</td><td>${esc(r[4] || '')}</td>`
         + `<td class="kp-f">${(figs[r[0]] || []).join(', ')}</td></tr>`;
     });
     const notes = doc.notes || {};
@@ -7215,7 +7220,7 @@
       .slice(0, KX_TEKRAR_N);
     const hayir = {};
     formlar.forEach(f => kfFormGetRows(f).forEach(r => {
-      if (r && r[6] === 1 && String(r[3] || '').trim().toUpperCase() === 'HAYIR') hayir[r[0]] = (hayir[r[0]] || 0) + 1;
+      if (kxHayirMi(r)) hayir[r[0]] = (hayir[r[0]] || 0) + 1;
     }));
     // Sayı / metin alanlarında aynı modelin en son kaydedilen değeri
     const onceki = {};
@@ -7318,9 +7323,9 @@
       ay[k].form++; ay[k].hayir += a.hata; ay[k].graded += a.graded;
       kfFormGetRows(f).forEach(r => {
         if (!r || r[6] !== 1 || String(r[7] || '').toUpperCase().trim() !== 'T') return;
-        const v = String(r[3] || '').toUpperCase().trim();
-        if (v !== 'EVET' && v !== 'HAYIR') return;
-        ekle(grup, r[2] || '—', k, v === 'HAYIR' ? 1 : 0, 1);
+        const v = String(r[3] || '').toUpperCase().trim(), h = kxHayirMi(r);
+        if (!h && v !== 'EVET') return;
+        ekle(grup, r[2] || '—', k, h ? 1 : 0, 1);
       });
       ekle(kisi.model, f.modelLabel || '—', k, a.hata, a.graded);
       ekle(kisi.kaynakci, a.kaynakci, k, a.hata, a.graded);
@@ -7570,7 +7575,7 @@
     _kxRapor = { doc };
     const esc = kfHEsc;
     const pr = kfFormProgress(doc.rows);
-    const hayir = (doc.rows || []).filter(r => r && r[6] === 1 && r[0] && kxRaporTur(r[3]) === 'hayir').length;
+    const hayir = (doc.rows || []).filter(r => r && r[0] && kxHayirMi(r)).length;
     const n = kfNotesNormalize(doc.notes);
     const notSay = n.aksilikler.length + n.revizeler.length;
     const ad = doc.name || 'Kaydedilmemiş form';
@@ -7702,6 +7707,25 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
 
+  // ── Sonradan düzeltilen uygunsuzluk ──
+  // EVET/HAYIR sorusunda her seçim REFERANS sütununa eklenir (kfSonucSet: "HAYIR / EVET").
+  // Önce HAYIR denip sonra EVET yapılan madde raporlarda yine uygunsuzluk sayılır ve "giderildi" diye gösterilir.
+  // Son hali KD olan madde (önce HAYIR dense de) yanlış dokunma sayılır ve KD kalır.
+  function kxGecmisHayir(r) {
+    return !!r && String(r[7] || '').toUpperCase().trim() === 'T'
+      && String(r[5] || '').split('/').some(p => p.trim().toUpperCase() === 'HAYIR');
+  }
+  // Şu an EVET ama geçmişinde HAYIR var → 'EVET'; değilse ''
+  function kxGiderildi(r) {
+    if (!r || r[6] !== 1) return '';
+    const s = String(r[3] || '').trim().toUpperCase();
+    return s === 'EVET' && kxGecmisHayir(r) ? s : '';
+  }
+  // Raporlardaki uygunsuzluk: şu an HAYIR ya da sonradan giderilmiş HAYIR
+  function kxHayirMi(r) {
+    return !!r && r[6] === 1 && (String(r[3] || '').trim().toUpperCase() === 'HAYIR' || !!kxGiderildi(r));
+  }
+
   // ── Ortak rapor verisi ──
   function kxRaporTur(deger) {
     const s = String(deger == null ? '' : deger).trim().toUpperCase();
@@ -7762,7 +7786,7 @@
       .slice(0, KX_TEKRAR_N);
     const hayir = {};
     formlar.forEach(f => kfFormGetRows(f).forEach(r => {
-      if (r && r[6] === 1 && kxRaporTur(r[3]) === 'hayir') hayir[r[0]] = (hayir[r[0]] || 0) + 1;
+      if (kxHayirMi(r)) hayir[r[0]] = (hayir[r[0]] || 0) + 1; // sonradan giderilen HAYIR da sayılır
     }));
     return { n: formlar.length, hayir };
   }
@@ -7771,10 +7795,16 @@
     const temiz = v => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
     const kaynak = doc.rows || [];
     const parametre = r => r && r[6] === 1 && r[0];
-    const satirYap = (r, i) => ({
-      sira: i + 1, ham: r[0], kod: temiz(r[0]), aciklama: temiz(r[1]), grup: temiz(r[2]),
-      sonuc: temiz(r[3]), durum: temiz(r[4]), referans: temiz(r[5]), tur: kxRaporTur(r[3]), fotolar: []
-    });
+    const satirYap = (r, i) => {
+      const s = {
+        sira: i + 1, ham: r[0], kod: temiz(r[0]), aciklama: temiz(r[1]), grup: temiz(r[2]),
+        sonuc: temiz(r[3]), durum: temiz(r[4]), referans: temiz(r[5]), tur: kxRaporTur(r[3]), fotolar: []
+      };
+      // Önce HAYIR, sonra EVET: uygunsuzluk olarak sayılır; giderildi = son sonuç
+      const gid = kxGiderildi(r);
+      if (gid) { s.tur = 'hayir'; s.giderildi = gid; }
+      return s;
+    };
     const satirlar = kaynak.filter(parametre).map(satirYap);
     // Havuza bağlı olmayan, elle doldurulmuş serbest satırlar
     const ekSatirlar = kaynak.filter(r => r && !parametre(r) && r.slice(0, 6).some(x => temiz(x))).map(satirYap);
@@ -7835,6 +7865,11 @@
     const proje = /^Proje:/i.test(etiket);
     const sure = doc.sure || {};
     const hayirSonuc = say.hayir > 0, bosSonuc = say.bos > 0;
+    const giderilen = satirlar.filter(s => s.giderildi).length;
+    const hayirAlt = [
+      giderilen ? (giderilen === say.hayir ? 'Tamamı sonradan giderildi' : giderilen + ' tanesi sonradan giderildi') : '',
+      bosSonuc ? say.bos + ' madde boş bırakılmış' : ''
+    ].filter(Boolean).join(' · ') || 'Ayrıntılar Uygunsuzluklar bölümünde';
     return {
       tur: proje ? 'Proje' : 'Model',
       model: etiket.replace(/^Proje:\s*/i, '') || '—',
@@ -7846,13 +7881,13 @@
       sureMetin: kxSureMetin(kxSure(sure)),
       kontrolEden: personel('K9013'), kaynakci: personel('K9011'), montajci: personel('K9012'),
       olusturma: new Date(), olusturmaMetin: kxRaporTarih(new Date()),
-      satirlar, ekSatirlar, bloklar, gruplar, say,
+      satirlar, ekSatirlar, bloklar, gruplar, say, giderilen,
       uygunsuz: satirlar.filter(s => s.tur === 'hayir'),
       aksilikler: notlar.aksilikler.map(temiz).filter(Boolean),
       revizeler: notlar.revizeler.map(temiz).filter(Boolean),
       cihazlar, fotolar,
       sonuc: hayirSonuc
-        ? { seviye: 'kritik', baslik: say.hayir + ' uygunsuzluk tespit edildi', alt: bosSonuc ? say.bos + ' madde boş bırakılmış' : 'Ayrıntılar Uygunsuzluklar bölümünde' }
+        ? { seviye: 'kritik', baslik: say.hayir + ' uygunsuzluk tespit edildi', alt: hayirAlt }
         : bosSonuc
           ? { seviye: 'uyari', baslik: say.bos + ' madde boş', alt: 'Uygunsuzluk tespit edilmedi' }
           : { seviye: 'iyi', baslik: 'Uygunsuzluk tespit edilmedi', alt: 'Tüm maddeler dolduruldu' }
@@ -8170,6 +8205,7 @@
                 stack: [
                   { text: T(s.aciklama), bold: true, fontSize: 8.5 },
                   { text: T(s.grup), fontSize: 7, color: K.soluk, margin: [0, 1, 0, 0] },
+                  s.giderildi ? { text: 'Giderildi: önce HAYIR, sonra ' + s.giderildi + ' olarak işaretlendi', fontSize: 7.5, bold: true, color: K.evetY, margin: [0, 2, 0, 0] } : {},
                   s.durum ? { text: [{ text: 'Durum: ', bold: true }, T(s.durum)], fontSize: 8, margin: [0, 2, 0, 0] } : {},
                   s.referans ? { text: [{ text: 'Referans: ', bold: true }, T(s.referans)], fontSize: 8, margin: [0, 1, 0, 0] } : {},
                   s.tekrar ? { text: T(s.tekrar), fontSize: 7.5, bold: true, color: K.bosY, margin: [0, 2, 0, 0] } : {}
@@ -8257,6 +8293,7 @@
     const sonucHucre = s => {
       const m = T(s.sonuc);
       if (s.tur === 'evet') return { text: 'EVET', bold: true, color: K.evetY, fillColor: K.evetZ, alignment: 'center', fontSize: 7.5 };
+      if (s.giderildi) return { text: [{ text: 'HAYIR', bold: true, color: K.kirmizi }, { text: '\nsonra ' + s.giderildi, fontSize: 6.5, color: K.ikincil }], fillColor: K.pembe2, alignment: 'center', fontSize: 7.5 };
       if (s.tur === 'hayir') return { text: 'HAYIR', bold: true, color: '#ffffff', fillColor: K.kirmizi, alignment: 'center', fontSize: 7.5 };
       if (s.tur === 'kd') return { text: 'KD', bold: true, color: K.ikincil, fillColor: K.kdZ, alignment: 'center', fontSize: 7.5 };
       if (s.tur === 'bos') return { text: 'BOŞ', bold: true, color: K.bosY, fillColor: K.bosZ, alignment: 'center', fontSize: 7.5 };
@@ -8355,7 +8392,7 @@
                   },
                   (alt || hayir) ? {
                     fontSize: 7, color: K.soluk, margin: [0, 1, 0, 0],
-                    text: [hayir ? { text: 'HAYIR', bold: true, color: K.kirmizi } : '', hayir && alt ? '  ·  ' : '', T(alt)]
+                    text: [hayir ? { text: s.giderildi ? 'HAYIR (giderildi)' : 'HAYIR', bold: true, color: K.kirmizi } : '', hayir && alt ? '  ·  ' : '', T(alt)]
                   } : {}
                 ]
               }]
@@ -8657,13 +8694,13 @@
       yaz(kl, r, 4, s.aciklama, temel);
       const sayi = s.tur === 'deger' && sayiMi(s.sonuc);
       const ondalik = sayi ? (s.sonuc.split(/[.,]/)[1] || '').length : 0;
-      yaz(kl, r, 5, s.tur === 'bos' ? 'BOŞ' : sayi ? parseFloat(s.sonuc.replace(',', '.')) : (s.tur === 'deger' ? s.sonuc : s.sonuc.toUpperCase()), {
+      yaz(kl, r, 5, s.tur === 'bos' ? 'BOŞ' : s.giderildi ? 'HAYIR → ' + s.giderildi : sayi ? parseFloat(s.sonuc.replace(',', '.')) : (s.tur === 'deger' ? s.sonuc : s.sonuc.toUpperCase()), {
         ...SONUC_STIL[s.tur], border: kenar, alignment: orta, ...(sayi ? { numFmt: ondalik ? '0.' + '0'.repeat(ondalik) : '0' } : {})
       });
       yaz(kl, r, 6, s.durum, temel);
       yaz(kl, r, 7, s.referans, temel);
       yaz(kl, r, 8, fotoBag(s.fotolar), { ...temel, ...BAGLANTI });
-      kl.getRow(r).height = yukseklik([[s.aciklama, GEN.aciklama], [s.durum, GEN.durum], [s.referans, GEN.referans], [s.grup, GEN.grup], [s.sonuc, GEN.sonuc]]);
+      kl.getRow(r).height = yukseklik([[s.aciklama, GEN.aciklama], [s.durum, GEN.durum], [s.referans, GEN.referans], [s.grup, GEN.grup], [s.giderildi ? 'HAYIR → ' + s.giderildi : s.sonuc, GEN.sonuc]]);
     };
     let klSatir = 5;
     v.satirlar.forEach(s => { listeSatiri(s, klSatir, s.sira); klSatir++; });
@@ -8688,13 +8725,14 @@
         yaz(uy, rr, 2, s.kod, { ...temel, font: yazi(10, R.kirmizi, true) });
         yaz(uy, rr, 3, s.aciklama, { ...temel, font: yazi(10, R.metin, true) });
         yaz(uy, rr, 4, s.grup, { ...temel, font: yazi(9, R.ikincil) });
-        yaz(uy, rr, 5, s.durum, temel);
+        const durumMetin = [s.giderildi ? 'Giderildi (sonra ' + s.giderildi + ')' : '', s.durum].filter(Boolean).join(' · ');
+        yaz(uy, rr, 5, durumMetin, s.giderildi ? { ...temel, font: yazi(10, R.evetY, true) } : temel);
         yaz(uy, rr, 6, s.referans, temel);
         yaz(uy, rr, 7, s.tekrar, { ...temel, font: yazi(9, R.bosY, true) });
         yaz(uy, rr, 8, fotoBag(s.fotolar), { ...temel, ...BAGLANTI });
         yaz(uy, rr, 9, '', temel);
         const ilk = s.fotolar.find(f => f.dataUrl);
-        const yuk = yukseklik([[s.aciklama, 46], [s.durum, 26], [s.referans, 18], [s.tekrar, 22]], ilk ? 66 : 20);
+        const yuk = yukseklik([[s.aciklama, 46], [durumMetin, 26], [s.referans, 18], [s.tekrar, 22]], ilk ? 66 : 20);
         uy.getRow(rr).height = yuk;
         if (ilk) {
           const KG = 120, KY = Math.round(yuk * 4 / 3) - 6, o = Math.min(KG / ilk.w, KY / ilk.h);
@@ -8763,7 +8801,7 @@
         const etiketler = parca.map(f => {
           const s = f.satir;
           return f.no + '  ·  ' + (s ? s.kod + ' — ' + s.aciklama : (f.kod || 'Genel fotoğraf'))
-            + (s && s.tur === 'hayir' ? '  ·  HAYIR' : '') + ([s && s.grup, f.tarih].filter(Boolean).length ? '\n' + [s && s.grup, f.tarih].filter(Boolean).join(' · ') : '');
+            + (s && s.tur === 'hayir' ? (s.giderildi ? '  ·  HAYIR (giderildi)' : '  ·  HAYIR') : '') + ([s && s.grup, f.tarih].filter(Boolean).length ? '\n' + [s && s.grup, f.tarih].filter(Boolean).join(' · ') : '');
         });
         parca.forEach((f, j) => {
           const c = j ? 3 : 1, hayir = f.satir && f.satir.tur === 'hayir';
@@ -8972,7 +9010,7 @@
     const sinir = now.getTime() - 14 * 86400000;
     const hayirlar = [];
     forms.filter(f => new Date(zaman(f)).getTime() >= sinir).forEach(f => {
-      kfFormGetRows(f).forEach(r => { if (r && r[6] === 1 && String(r[3] || '').toUpperCase().trim() === 'HAYIR') hayirlar.push({ f, r }); });
+      kfFormGetRows(f).forEach(r => { if (kxHayirMi(r)) hayirlar.push({ f, r }); }); // sonradan EVET'e çevrilen HAYIR dahil
     });
     hayirlar.sort((a, b) => new Date(zaman(b.f)) - new Date(zaman(a.f)));
     const kal = (typeof TEST_DEVICES !== 'undefined' ? TEST_DEVICES : [])
@@ -9025,7 +9063,7 @@
           <section class="ds-card ds-card-wide">
             <div class="ds-card-t">Son 14 günün HAYIR maddeleri <span>${hayirlar.length}</span></div>
             ${hayirlar.length ? '<div class="ds-hayir">' + hayirlar.slice(0, 10).map(x => `<button type="button" class="ds-hrow" onclick="dsAc('${esc(x.f.id)}')">
-                <span class="ds-kod">${esc(x.r[0])}</span><span class="ds-h-ac">${esc(x.r[1] || '')}</span>
+                <span class="ds-kod">${esc(x.r[0])}</span><span class="ds-h-ac">${esc(x.r[1] || '')}${kxGiderildi(x.r) ? ' <span class="ds-tag ds-tag-g">giderildi</span>' : ''}</span>
                 <span class="ds-h-f">${esc(x.f.name || '')} · ${esc(x.f.modelLabel || '')}</span></button>`).join('') + '</div>'
               + (hayirlar.length > 10 ? `<div class="ds-more">+${hayirlar.length - 10} madde daha — Rapor → Parametre Analizi</div>` : '')
               : '<div class="ds-empty">Son 14 günde HAYIR yok ✓</div>'}
@@ -9727,7 +9765,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v29'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v30'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
