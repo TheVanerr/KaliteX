@@ -2284,6 +2284,15 @@
       function kfBuildRows() {
         let html = '';
         let lastGrup = null;
+        // Gruptaki madde türleri: EVET / HAYIR düğmesi EVET/HAYIR sorusu (T) olan grupta,
+        // KD düğmesi soru ya da ölçüm (N) olan grupta görünür
+        const _grupTur = {};
+        window.kfData.forEach(r => {
+          if (r[6] !== 1 || !r[2]) return;
+          const t = (r[7] || '').toUpperCase().trim();
+          const g = _grupTur[r[2]] || (_grupTur[r[2]] = { T: false, N: false });
+          if (t === 'T') g.T = true; else if (t === 'N') g.N = true;
+        });
         for (let ri = 0; ri < window.kfData.length; ri++) {
           const row = window.kfData[ri];
           // Grup başlık satırı: parametre satırı ve grup değiştiyse
@@ -2291,16 +2300,16 @@
             lastGrup = row[2];
             const grupEsc = kfEsc(row[2]);
             const _gs = kfGrupSayac();
+            const _gt = _grupTur[row[2]] || {};
+            const _toplu = (_gt.T
+              ? kfGroupBtn('EVET', '✓ EVET', '#16a34a', '#f0fdf4', '#bbf7d0') + kfGroupBtn('HAYIR', '✗ HAYIR', '#dc2626', '#fff', '#fecaca')
+              : '') + (_gt.T || _gt.N ? kfGroupBtn('KD', 'KD', '#4b5563', '#f9fafb', '#d1d5db', _gt.N) : '');
             html += '<tr class="kf-grup-hdr" data-grup="' + grupEsc + '">'
               + '<td class="kf-rn" style="background:#fef2f2;"></td>'
               + '<td class="kf-gh-td" colspan="7" style="background:#fef2f2;border-bottom:1px solid #fca5a5;padding:0 10px;height:30px;">'
               + '<div class="kf-gh" style="display:flex;align-items:center;justify-content:space-between;">'
               + '<span style="font-size:10px;font-weight:800;color:#dc2626;text-transform:uppercase;letter-spacing:.06em;">' + grupEsc + '<span class="kf-gh-prog">' + kfGrupProgHtml(_gs[row[2]]) + '</span></span>'
-              + '<span style="display:flex;align-items:center;gap:4px;"><span style="font-size:10px;font-weight:700;color:#9ca3af;">Tümü:</span>'
-              + kfGroupBtn('EVET', '✓ EVET', '#16a34a', '#f0fdf4', '#bbf7d0')
-              + kfGroupBtn('HAYIR', '✗ HAYIR', '#dc2626', '#fff', '#fecaca')
-              + kfGroupBtn('KD', 'KD', '#4b5563', '#f9fafb', '#d1d5db')
-              + '</span>'
+              + (_toplu ? '<span style="display:flex;align-items:center;gap:4px;"><span style="font-size:10px;font-weight:700;color:#9ca3af;">Tümü:</span>' + _toplu + '</span>' : '')
               + '</div></td></tr>';
           }
           const _empty = window._kfShowEmpty && row[6] === 1 && row[0] && !String(row[3] || '').trim();
@@ -3145,32 +3154,45 @@
     }
   };
 
-  // Grup başlığındaki "Tümü: EVET / HAYIR / KD" butonu
-  function kfGroupBtn(val, label, color, bg, border) {
+  // Grup başlığındaki "Tümü: EVET / HAYIR / KD" butonu (olcumDe: KD boş ölçümlere de yazılır)
+  function kfGroupBtn(val, label, color, bg, border, olcumDe) {
     return '<button onclick="kfGroupAll(this.closest(\'tr\').dataset.grup,\'' + val + '\')" style="font-size:10px;font-weight:700;color:' + color
       + ';background:' + bg + ';border:1.5px solid ' + border + ';border-radius:5px;padding:2px 9px;cursor:pointer;font-family:inherit;line-height:1.6;touch-action:manipulation;"'
-      + ' title="Bu gruptaki BOŞ EVET/HAYIR sorularını ' + val + ' yap (cevaplanmışlar değişmez)">' + label + '</button>';
+      + ' title="Bu gruptaki BOŞ ' + (olcumDe ? 'soru ve ölçümleri' : 'EVET/HAYIR sorularını') + ' ' + val + ' yap (dolu olanlar değişmez)">' + label + '</button>';
   }
 
-  // Gruptaki boş T tipi (EVET/HAYIR/KD) soruları verilen değerle doldur — cevaplanmışlara dokunma
+  // Gruptaki boş maddeleri verilen değerle doldur — cevaplanmış soruya ve girilmiş ölçüme dokunma.
+  // EVET / HAYIR yalnızca EVET/HAYIR sorularına (T) yazılır. KD ayrıca boş ölçüm kutularına (N) da yazılır:
+  // ölçüm bu makinede yok (sayı klavyesindeki KD tuşuyla aynı; madde dolu sayılır).
   window.kfGroupAll = function(grupAdi, deger) {
     if (!window.kfData) return;
-    const hedef = [];
+    const sorular = [], olcumler = [];
     window.kfData.forEach((row, ri) => {
       if (row[6] !== 1) return;
       if ((row[2] || '') !== grupAdi) return;
-      if ((row[7] || '').toUpperCase().trim() !== 'T') return;
       if (String(row[3] || '').trim()) return;
-      hedef.push(ri);
+      const tur = (row[7] || '').toUpperCase().trim();
+      if (tur === 'T') sorular.push(ri);
+      else if (tur === 'N' && deger === 'KD') olcumler.push(ri);
     });
-    if (!hedef.length) { kfToast('Bu grupta doldurulacak boş soru yok ✓'); return; }
-    if (deger === 'HAYIR' && !window.confirm(grupAdi + ' grubundaki ' + hedef.length + ' boş soru HAYIR (hatalı) olarak işaretlensin mi?')) return;
-    hedef.forEach(ri => {
+    if (!sorular.length && !olcumler.length) {
+      kfToast(deger === 'KD' ? 'Bu grupta doldurulacak boş soru ya da ölçüm yok ✓' : 'Bu grupta doldurulacak boş soru yok ✓');
+      return;
+    }
+    if (deger === 'HAYIR' && !window.confirm(grupAdi + ' grubundaki ' + sorular.length + ' boş soru HAYIR (hatalı) olarak işaretlensin mi?')) return;
+    sorular.forEach(ri => {
       window.kfSonucSet(ri, deger);
       const sel = document.querySelector(`#kf-tbody .kf-row[data-ri="${ri}"] select.kf-sel`);
       if (sel) sel.value = deger;
     });
-    kfToast(`✓ ${grupAdi}: ${hedef.length} boş soru ${deger} yapıldı`);
+    if (olcumler.length) {
+      olcumler.forEach(ri => { window.kfData[ri][3] = 'KD'; });
+      kfMarkStart();
+      const tbody = document.getElementById('kf-tbody');
+      if (tbody && typeof window.kfBuildRows === 'function') tbody.innerHTML = window.kfBuildRows();
+    }
+    const ne = [sorular.length ? sorular.length + ' boş soru' : '', olcumler.length ? olcumler.length + ' boş ölçüm' : ''].filter(Boolean).join(' ve ');
+    kfToast(`✓ ${grupAdi}: ${ne} ${deger} yapıldı`);
   };
   window.kfGroupAllEvet = grupAdi => window.kfGroupAll(grupAdi, 'EVET');
 
@@ -7223,9 +7245,11 @@
     kxTekrarHesapla();
     if (JSON.stringify(_kxTekrar) !== once) yenidenCiz();
   }
-  // Personel seçim listesi: ayarlardaki liste + formdaki mevcut değer (listeden çıkarılmış olsa bile görünsün)
+  // Personel seçim listesi: ayarlardaki liste + "Bilinmiyor" (makine eski stoktan çıkmış olabilir)
+  // + formdaki mevcut değer (listeden çıkarılmış olsa bile görünsün)
   function kxSecenekler(liste, mevcut) {
-    const l = ['', ...(liste || [])];
+    const BILINMIYOR = 'Bilinmiyor';
+    const l = ['', ...(liste || []).filter(x => x !== BILINMIYOR), BILINMIYOR];
     if (mevcut && !l.includes(mevcut)) l.push(mevcut);
     return l;
   }
@@ -9703,7 +9727,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v28'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v29'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
