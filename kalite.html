@@ -6061,7 +6061,6 @@
     // KD sayı kutularında da olabilir (ölçüm o makinede yok) — onlar da sayılır
     const cnt = v => (v === 'KD' ? rows : tRows).filter(r => String(r[3] || '').trim() === v).length;
     const pr = kfFormProgress(doc.rows);
-    const done = doc.status === 'tamamlandi';
     // Fotoğraf sırası: tablo sırası, genel fotoğraflar en sonda → F1, F2…
     const order = {};
     rows.forEach((r, i) => { if (order[r[0]] === undefined) order[r[0]] = i; });
@@ -6091,7 +6090,7 @@
     }).join('');
     const info = [
       ['Model / Proje', doc.modelLabel || '—'], ['Seri No / Form', doc.name || '(kaydedilmemiş)'],
-      ['Kontrol Tarihi', fmt(doc.savedAt)], ['Durum', done ? '✓ Tamamlandı' : 'Taslak (' + pr.filled + '/' + pr.total + ')'],
+      ['Kontrol Tarihi', fmt(doc.savedAt)], ['Dolu Madde', pr.filled + ' / ' + pr.total],
       ['Kontrol Eden', val('K9013') || '—'], ['Kaynakçı', val('K9011') || '—'],
       ['Montajcı', val('K9012') || '—'], ['Kontrol Süresi', kxSureMetin(kxSure(doc.sure))]
     ];
@@ -7550,17 +7549,14 @@
     const hayir = (doc.rows || []).filter(r => r && r[6] === 1 && r[0] && kxRaporTur(r[3]) === 'hayir').length;
     const n = kfNotesNormalize(doc.notes);
     const notSay = n.aksilikler.length + n.revizeler.length;
-    const done = doc.status === 'tamamlandi';
     const ad = doc.name || 'Kaydedilmemiş form';
     const kaydet = doc.kaydedilmemis && isEditor()
       ? `<button type="button" class="kxr-kaydet" onclick="kxRaporOnceKaydet()">Önce kaydet</button>` : '';
-    const notlar = [
-      doc.kaydedilmemis ? `<div class="kxr-not"><span>Kaydedilmemiş değişiklikler var. Rapor ekrandaki son haliyle hazırlanır.</span>${kaydet}</div>` : '',
-      done ? '' : `<div class="kxr-not"><span>Form taslak durumda${pr.empty ? ' (' + pr.empty + ' madde boş)' : ''}. Raporda TASLAK ibaresi yer alır.</span></div>`
-    ].join('');
+    // Raporda taslak / tamamlandı ibaresi yok; yerine kaç maddenin dolu olduğu yazar
+    const notlar = doc.kaydedilmemis ? `<div class="kxr-not"><span>Kaydedilmemiş değişiklikler var. Rapor ekrandaki son haliyle hazırlanır.</span>${kaydet}</div>` : '';
     kxModal(`
       <div class="kxm-t">📊 Rapor al</div>
-      <div class="kxm-s">${esc(doc.modelLabel || '')} · ${esc(ad)} · ${done ? '✓ Tamamlandı' : 'Taslak'}</div>
+      <div class="kxm-s">${esc(doc.modelLabel || '')} · ${esc(ad)} · ${pr.filled}/${pr.total} madde dolu</div>
       <div class="kxr-ozet">
         <span><b>${pr.total}</b> madde</span>
         <span${hayir ? ' class="no"' : ''}><b>${hayir}</b> uygunsuz</span>
@@ -7834,7 +7830,7 @@
       sonuc: hayirSonuc
         ? { seviye: 'kritik', baslik: say.hayir + ' uygunsuzluk tespit edildi', alt: bosSonuc ? say.bos + ' madde boş bırakılmış' : 'Ayrıntılar Uygunsuzluklar bölümünde' }
         : bosSonuc
-          ? { seviye: 'uyari', baslik: say.bos + ' madde boş', alt: 'Kontrol henüz tamamlanmamış' }
+          ? { seviye: 'uyari', baslik: say.bos + ' madde boş', alt: 'Uygunsuzluk tespit edilmedi' }
           : { seviye: 'iyi', baslik: 'Uygunsuzluk tespit edilmedi', alt: 'Tüm maddeler dolduruldu' }
     };
   }
@@ -7881,7 +7877,6 @@
   // kir: sonraki sayfaya alınacak başlıkların kimlikleri (bkz. kxRaporPdfDuzen)
   function kxRaporPdfTanim(v, kir) {
     const K = KX_R, T = kxPdfTemiz, G = 523.28;
-    const tamam = v.durum === 'tamamlandi';
     const yuzde = n => n == null ? '—' : '%' + n;
     const images = {};
     v.fotolar.forEach(f => { if (f.dataUrl) images[f.no] = f.dataUrl; });
@@ -7939,11 +7934,11 @@
           },
           {
             columns: [{
-              width: tamam ? 104 : 150,
+              width: 150,
               stack: [
-                { canvas: [{ type: 'rect', x: 0, y: 0, w: tamam ? 104 : 150, h: 22, r: 11, color: '#ffffff' }] },
+                { canvas: [{ type: 'rect', x: 0, y: 0, w: 150, h: 22, r: 11, color: '#ffffff' }] },
                 {
-                  text: tamam ? 'TAMAMLANDI' : 'TASLAK · ' + v.say.dolu + '/' + v.say.toplam + ' DOLU',
+                  text: v.say.dolu + '/' + v.say.toplam + ' MADDE DOLU',
                   fontSize: 8.5, bold: true, color: K.kirmizi, alignment: 'center', characterSpacing: 0.8,
                   relativePosition: { x: 0, y: -16 }
                 }
@@ -8070,7 +8065,7 @@
       table: {
         widths: ['*', '*', '*', '*'],
         body: [
-          [alan(v.tur === 'Proje' ? 'PROJE' : 'MODEL', v.model), alan('SERİ NO / FORM', v.seri), alan('DURUM', tamam ? 'Tamamlandı' : 'Taslak (' + v.say.dolu + '/' + v.say.toplam + ')'), alan('KONTROL SÜRESİ', v.sureMetin)],
+          [alan(v.tur === 'Proje' ? 'PROJE' : 'MODEL', v.model), alan('SERİ NO / FORM', v.seri), alan('DOLU MADDE', v.say.dolu + ' / ' + v.say.toplam), alan('KONTROL SÜRESİ', v.sureMetin)],
           [alan('KONTROL TARİHİ', v.tarih), alan('SON GÜNCELLEME', v.guncelleme), alan('BAŞLANGIÇ', v.baslangic), alan('BİTİŞ', v.bitis)],
           [alan('KONTROL EDEN', v.kontrolEden), alan('KAYNAKÇI', v.kaynakci), alan('MONTAJCI', v.montajci), alan('İÇERİK', icerik)]
         ]
@@ -8387,7 +8382,7 @@
               { svg: kxDolfinSvg(K.kirmizi), width: 66 },
               {
                 width: '*', alignment: 'right', fontSize: 7.5, color: K.soluk, margin: [0, 3, 0, 0],
-                text: [tamam ? '' : { text: 'TASLAK   ', bold: true, color: K.kirmizi }, 'Kalite Kontrol Raporu · ' + T(v.model) + ' · ' + T(v.seri)]
+                text: 'Kalite Kontrol Raporu · ' + T(v.model) + ' · ' + T(v.seri)
               }
             ]
           },
@@ -8508,7 +8503,7 @@
       yaz(ws, r, 1, metin, { font: { ...yazi(10, R.soluk), italic: true }, alignment: { vertical: 'middle', indent: 1 } });
       ws.getRow(r).height = 22;
     };
-    const altMetin = baslik => baslik + ' · ' + v.model + ' · ' + v.seri + (v.durum === 'tamamlandi' ? '' : ' · TASLAK');
+    const altMetin = baslik => baslik + ' · ' + v.model + ' · ' + v.seri;
 
     // Fotoğraf hücrelerinin yeri baştan bellidir; diğer sayfalar buraya bağlantı verir
     const FOTO_SAYFA = 'Fotoğraflar';
@@ -8539,9 +8534,9 @@
     oz.getRow(5).height = 32; oz.getRow(6).height = 20; oz.getRow(7).height = 8;
     yaz(oz, 5, 1, v.model, { font: yazi(22, R.metin, true), alignment: { vertical: 'middle', indent: 1 } });
     yaz(oz, 6, 1, (v.tur === 'Proje' ? 'Proje formu: ' : 'Seri no: ') + v.seri, { font: yazi(12, R.ikincil), alignment: { vertical: 'middle', indent: 1 } });
-    const tamam = v.durum === 'tamamlandi';
-    yaz(oz, 5, 7, tamam ? 'TAMAMLANDI' : 'TASLAK', { font: yazi(14, tamam ? R.evetY : R.bosY, true), fill: dolgu(tamam ? R.evetZ : R.bosZ), alignment: orta });
-    yaz(oz, 6, 7, v.say.dolu + ' / ' + v.say.toplam + ' madde dolu', { font: yazi(10, tamam ? R.evetY : R.bosY), fill: dolgu(tamam ? R.evetZ : R.bosZ), alignment: orta });
+    const tam = !v.say.bos; // boş madde yoksa yeşil, varsa sarı
+    yaz(oz, 5, 7, v.say.dolu + ' / ' + v.say.toplam, { font: yazi(14, tam ? R.evetY : R.bosY, true), fill: dolgu(tam ? R.evetZ : R.bosZ), alignment: orta });
+    yaz(oz, 6, 7, 'madde dolu', { font: yazi(10, tam ? R.evetY : R.bosY), fill: dolgu(tam ? R.evetZ : R.bosZ), alignment: orta });
 
     let r = 8;
     const bilgi = [
@@ -9708,7 +9703,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v27'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v28'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
