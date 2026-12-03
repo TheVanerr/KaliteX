@@ -208,6 +208,85 @@
     .kp-sign div{flex:1;border-top:1px solid #9ca3af;padding-top:4px;font-size:8pt;color:#4b5563;}
     .kp-foot{margin-top:10px;font-size:7pt;color:#9ca3af;text-align:right;}
   </style>
+  <style>
+    /* v32: yan menü bölme × boy tablosu */
+    .kx-nt{display:flex;flex-direction:column;gap:3px;padding:2px 6px 4px 16px;}
+    .kx-nt-r{display:grid;gap:3px;align-items:center;}
+    .kx-nt-g{font-size:11px;font-weight:800;color:#6b7280;white-space:nowrap;}
+    .nav-mini{border:1px solid #e5e7eb;background:#fff;border-radius:6px;padding:5px 0;font-size:11.5px;font-weight:600;color:#4b5563;cursor:pointer;font-family:inherit;}
+    .nav-mini:hover{background:#f3f4f6;}
+    .nav-mini.on{background:#fef2f2;border-color:#fecaca;color:#b91c1c;}
+    .nav-mini.uzun{font-size:10.5px;padding:5px 2px;line-height:1.2;}
+    .nav-mini.eski{color:#9ca3af;background:#f9fafb;}
+    .nav-mini.eski.on{background:#fef2f2;border-color:#fecaca;color:#b91c1c;}
+    .kx-nt-eski{display:block;width:100%;text-align:left;border:none;background:none;padding:6px 16px 2px;font-size:11px;font-weight:700;color:#9ca3af;cursor:pointer;font-family:inherit;}
+    /* v32: model seçici */
+    .kmp-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10046;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;}
+    .kmp{background:#fff;border-radius:16px;width:min(620px,96vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3);overflow:hidden;}
+    .kmp-bas{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px 16px;font-size:16px;color:#111827;}
+    .kmp-x{border:none;background:#f3f4f6;border-radius:8px;width:36px;height:36px;font-size:16px;cursor:pointer;color:#374151;}
+    .kmp-ara{margin:4px 14px 10px;padding:10px 12px;border:1.5px solid #d1d5db;border-radius:10px;font-size:15px;outline:none;font-family:inherit;}
+    .kmp-ara:focus{border-color:#0d9488;box-shadow:0 0 0 3px rgba(13,148,136,.15);}
+    .kmp-govde{overflow-y:auto;padding:0 14px 16px;display:flex;flex-direction:column;gap:12px;}
+    .kmp-son{display:flex;align-items:center;gap:6px;overflow-x:auto;white-space:nowrap;padding-bottom:2px;}
+    .kmp-son>span{font-size:11px;font-weight:700;color:#6b7280;flex-shrink:0;}
+    .kmp-c{flex-shrink:0;border:1.5px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .kmp-c.on{background:#0d9488;color:#fff;border-color:#0d9488;}
+    .kmp-sek{display:grid;gap:3px;background:#f3f4f6;border-radius:10px;padding:3px;}
+    .kmp-sek button{border:none;background:transparent;border-radius:8px;padding:9px 0;font-size:12.5px;font-weight:800;color:#6b7280;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .kmp-sek button.on{background:#fff;color:#dc2626;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+    .kmp-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;}
+    .kmp-tablo{display:grid;gap:6px;align-items:stretch;}
+    .kmp-g{display:flex;align-items:center;font-size:13px;font-weight:800;color:#374151;padding-right:4px;white-space:nowrap;}
+    .kmp-m{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;border:1.5px solid #e5e7eb;background:#fff;border-radius:10px;padding:6px 4px;cursor:pointer;font-family:inherit;touch-action:manipulation;min-width:0;}
+    .kmp-m:hover{border-color:#dc2626;}
+    .kmp-ad{font-size:14px;font-weight:800;color:#111827;line-height:1.2;text-align:center;}
+    .kmp-n{font-size:10.5px;font-weight:600;color:#6b7280;white-space:nowrap;}
+    .kmp-m.bos .kmp-n{color:#d97706;}
+    .kmp-m.on{background:#dc2626;border-color:#dc2626;}
+    .kmp-m.on .kmp-ad,.kmp-m.on .kmp-n{color:#fff;}
+    .kmp-m.eski{border-style:dashed;background:#f9fafb;}
+    .kmp-m.eski.on{background:#dc2626;border-color:#dc2626;}
+    .kmp-eski-ac{align-self:flex-start;border:none;background:none;color:#6b7280;font-size:12px;font-weight:700;cursor:pointer;padding:2px 0;font-family:inherit;}
+    .kmp-yok{padding:24px;text-align:center;color:#9ca3af;font-size:13px;}
+    @media(max-width:640px){
+      .kmp-ov{align-items:flex-start;padding:8px;}
+      .kmp{width:100%;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);}
+      .kmp-sek button{font-size:11.5px;padding:9px 0;}
+      .kmp-izgara{grid-template-columns:repeat(3,1fr);}
+      .kmp-tablo{gap:5px;}
+      .kmp-ad{font-size:13px;}
+    }
+    /* v32: Yeni Madde / Toplu Ata seçicisinde bölme satırları, eski modeller */
+    .ms-grp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+    .ms-gb{flex-shrink:0;min-width:44px;border:1.5px solid #e5e7eb;background:#f9fafb;border-radius:7px;padding:4px 6px;font-size:11px;font-weight:800;color:#6b7280;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .ms-gb.on{background:#dc2626;border-color:#dc2626;color:#fff;}
+    .ms-gb.yarim{border-color:#fca5a5;color:#dc2626;background:#fef2f2;}
+    .ms-chip.eski{border-style:dashed;}
+    /* v32: havuzda eski model sütunu, atama kopyala */
+    #kh-thead .khth-eski{background:#6b7280;}
+    .ak-hizli{border:1.5px solid #fde68a;background:#fffbeb;border-radius:10px;padding:10px 12px;margin:6px 0 4px;font-size:12.5px;color:#374151;display:flex;flex-direction:column;gap:8px;line-height:1.45;}
+    .ak-liste{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11.5px;color:#6b7280;max-height:96px;overflow:auto;}
+    .ak-hizli .kxm-ok{align-self:flex-start;}
+    .ak-et{display:block;font-size:11px;font-weight:800;color:#374151;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em;}
+    .ak-sel{width:100%;padding:8px 10px;border:1.5px solid #d1d5db;border-radius:8px;font-size:13px;font-family:inherit;background:#fff;}
+    .ak-mod{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:12.5px;color:#374151;}
+    .ak-mod label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;}
+    /* v32: akım ölçümü 3 faz / 1P */
+    .kf-1p{display:inline-block;font-size:10px;font-weight:800;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:4px;padding:0 4px;margin-left:5px;vertical-align:1px;line-height:1.5;}
+    .kf-sonuc-n.kf-3f .kf-cv{white-space:nowrap;}
+    .kf-kb-ad{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .kf-kb-fz{flex:none;background:#fff;color:#dc2626;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:800;margin:0 10px 0 6px;}
+    .kf-kb-disp.kf-kb-3f{display:flex;gap:5px;padding:7px;text-align:center;font-family:inherit;}
+    .kf-kb-l{flex:1;min-width:0;background:#374151;border:2px solid #374151;border-radius:7px;color:#f9fafb;padding:2px 0 3px;cursor:pointer;font-family:monospace;touch-action:manipulation;}
+    .kf-kb-l small{display:block;font:700 9.5px/1.3 system-ui,sans-serif;color:#9ca3af;letter-spacing:.06em;}
+    .kf-kb-l b{display:block;font-size:16px;line-height:1.35;min-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .kf-kb-l b i{font-style:normal;color:#9ca3af;}
+    .kf-kb-l.on{border-color:#fbbf24;background:#111827;}
+    .kf-kb-l.on small{color:#fbbf24;}
+    .kfkb-btn.kfkb-faz{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-weight:800;}
+    .kfkb-btn.kfkb-faz:hover{background:#dbeafe;}
+  </style>
 
  </head>
  <body class="h-full">
@@ -230,23 +309,7 @@
       </div>
      </div>
     </div>
-    <nav class="flex-1 flex flex-col min-h-0 p-3"><div class="flex-1 overflow-y-auto space-y-1 min-h-0"><button onclick="navigate('ana-sayfa')" data-page="ana-sayfa" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Ana Sayfa</button> <button onclick="navigate('kalite-formu')" data-page="kalite-formu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Kalite Formu</button> <button onclick="navigate('proje-formu')" data-page="proje-formu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Proje Formu</button> <button onclick="navigate('kalite-havuzu')" data-page="kalite-havuzu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Kalite Havuzu</button> <button onclick="navigate('proje-havuzu')" data-page="proje-havuzu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Proje Havuzu</button> <button onclick="navigate('rapor')" data-page="rapor" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Rapor</button> <button onclick="navigate('test-cihazlari')" data-page="test-cihazlari" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Test Cihazları</button> <button onclick="navigate('ayarlar')" data-page="ayarlar" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Ayarlar</button> <button onclick="toggleSeries('lym')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>LYM Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-lym transition-transform"></i> </button>
-     <div id="lym-models" class="space-y-0"><button onclick="navigate('lym-950')" data-page="lym-950" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">LYM 950</button> <button onclick="navigate('lym-1150')" data-page="lym-1150" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">LYM 1150</button> <button onclick="navigate('lym-1350')" data-page="lym-1350" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">LYM 1350</button> <button onclick="navigate('lym-1500')" data-page="lym-1500" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">LYM 1500</button>
-     </div><button onclick="toggleSeries('vdl')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>VDL Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-vdl transition-transform"></i> </button>
-     <div id="vdl-models" class="space-y-0"><button onclick="navigate('vdl-2500')" data-page="vdl-2500" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">VDL 2500</button> <button onclick="navigate('vdl-3500')" data-page="vdl-3500" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">VDL 3500</button> <button onclick="navigate('vdl-4250')" data-page="vdl-4250" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">VDL 4250</button> <button onclick="navigate('vdl-5500')" data-page="vdl-5500" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">VDL 5500</button> <button onclick="navigate('vdl-6500')" data-page="vdl-6500" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">VDL 6500</button>
-     </div><button onclick="toggleSeries('kbn')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>KBN Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-kbn transition-transform"></i> </button>
-     <div id="kbn-models" class="space-y-0"><button onclick="navigate('kbn-1b-1650')" data-page="kbn-1b-1650" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KBN 1B 1650</button> <button onclick="navigate('kbn-1b-1850')" data-page="kbn-1b-1850" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KBN 1B 1850</button> <button onclick="navigate('kbn-1b-2050')" data-page="kbn-1b-2050" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KBN 1B 2050</button> <button onclick="navigate('kbn-2b-1650')" data-page="kbn-2b-1650" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KBN 2B 1650</button> <button onclick="navigate('kbn-2b-1850')" data-page="kbn-2b-1850" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KBN 2B 1850</button> <button onclick="navigate('kbn-2b-2050')" data-page="kbn-2b-2050" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KBN 2B 2050</button>
-     </div><button onclick="toggleSeries('rts')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>RTS Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-rts transition-transform"></i> </button>
-     <div id="rts-models" class="space-y-0"><button onclick="navigate('rts-346-2b')" data-page="rts-346-2b" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">RTS 346 2B</button> <button onclick="navigate('rts-346-4b')" data-page="rts-346-4b" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">RTS 346 4B</button>
-     </div><button onclick="toggleSeries('pyt')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>PYT Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-pyt transition-transform"></i> </button>
-     <div id="pyt-models" class="space-y-0"><button onclick="navigate('pyt-40')" data-page="pyt-40" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">PYT 40</button> <button onclick="navigate('pyt-90')" data-page="pyt-90" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">PYT 90</button> <button onclick="navigate('pyt-750')" data-page="pyt-750" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">PYT 750</button> <button onclick="navigate('pyt-800')" data-page="pyt-800" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">PYT 800</button>
-     </div><button onclick="toggleSeries('mst')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>MST Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-mst transition-transform"></i> </button>
-     <div id="mst-models" class="space-y-0"><button onclick="navigate('mst-pro-02')" data-page="mst-pro-02" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">MST PRO 02</button> <button onclick="navigate('mts-lvb-60')" data-page="mts-lvb-60" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">MTS LVB 60</button> <button onclick="navigate('mst-lvb-100')" data-page="mst-lvb-100" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">MST LVB 100</button>
-     </div><button onclick="toggleSeries('ult')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>ULT Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-ult transition-transform"></i> </button>
-     <div id="ult-models" class="space-y-0"><button onclick="navigate('ult-m40')" data-page="ult-m40" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">ULT M40</button> <button onclick="navigate('ult-m60')" data-page="ult-m60" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">ULT M60</button> <button onclick="navigate('ult-m80')" data-page="ult-m80" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">ULT M80</button> <button onclick="navigate('ult-m100')" data-page="ult-m100" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">ULT M100</button> <button onclick="navigate('ult-m140')" data-page="ult-m140" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">ULT M140</button> <button onclick="navigate('ult-m400-1b-l')" data-page="ult-m400-1b-l" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">ULT M400 1B L</button>
-     </div><button onclick="toggleSeries('knv')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>KNV Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-knv transition-transform"></i> </button>
-     <div id="knv-models" class="space-y-0"><button onclick="navigate('knv-30-3000-2b')" data-page="knv-30-3000-2b" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KNV 30 3000 2B</button> <button onclick="navigate('knv-60-4250-1b')" data-page="knv-60-4250-1b" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KNV 60 4250 1B</button> <button onclick="navigate('knv-60-6000-2b')" data-page="knv-60-6000-2b" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">KNV 60 6000 2B</button>
-     </div>
+    <nav class="flex-1 flex flex-col min-h-0 p-3"><div class="flex-1 overflow-y-auto space-y-1 min-h-0"><button onclick="navigate('ana-sayfa')" data-page="ana-sayfa" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Ana Sayfa</button> <button onclick="navigate('kalite-formu')" data-page="kalite-formu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Kalite Formu</button> <button onclick="navigate('proje-formu')" data-page="proje-formu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Proje Formu</button> <button onclick="navigate('kalite-havuzu')" data-page="kalite-havuzu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Kalite Havuzu</button> <button onclick="navigate('proje-havuzu')" data-page="proje-havuzu" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Proje Havuzu</button> <button onclick="navigate('rapor')" data-page="rapor" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Rapor</button> <button onclick="navigate('test-cihazlari')" data-page="test-cihazlari" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Test Cihazları</button> <button onclick="navigate('ayarlar')" data-page="ayarlar" class="nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all">Ayarlar</button> <div id="kx-seri-menu" class="space-y-1"></div>
      </div>
      <div class="shrink-0 border-t border-gray-200 pt-2 mt-1 space-y-0">
       <button onclick="toggleSeries('proje')" class="series-toggle w-full flex items-center justify-between pt-2 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>Proje Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-proje transition-transform"></i> </button>
@@ -271,51 +334,6 @@
             <i data-lucide="filter" class="w-4 h-4"></i><span class="kfhb-lbl" id="model-select-label">Model</span>
             <i data-lucide="chevron-down" class="w-3 h-3" id="model-chevron"></i>
           </button>
-          <div id="model-dropdown" class="hidden fixed w-64 bg-white border border-gray-300 rounded-lg shadow-lg z-[9999] max-h-80 overflow-y-auto">
-            <div class="p-2">
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide">LYM Serisi</div>
-              <button onclick="selectModel('lym-950')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">LYM 950</button>
-              <button onclick="selectModel('lym-1150')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">LYM 1150</button>
-              <button onclick="selectModel('lym-1350')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">LYM 1350</button>
-              <button onclick="selectModel('lym-1500')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">LYM 1500</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">VDL Serisi</div>
-              <button onclick="selectModel('vdl-2500')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">VDL 2500</button>
-              <button onclick="selectModel('vdl-3500')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">VDL 3500</button>
-              <button onclick="selectModel('vdl-4250')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">VDL 4250</button>
-              <button onclick="selectModel('vdl-5500')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">VDL 5500</button>
-              <button onclick="selectModel('vdl-6500')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">VDL 6500</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">KBN Serisi</div>
-              <button onclick="selectModel('kbn-1b-1650')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KBN 1B 1650</button>
-              <button onclick="selectModel('kbn-1b-1850')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KBN 1B 1850</button>
-              <button onclick="selectModel('kbn-1b-2050')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KBN 1B 2050</button>
-              <button onclick="selectModel('kbn-2b-1650')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KBN 2B 1650</button>
-              <button onclick="selectModel('kbn-2b-1850')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KBN 2B 1850</button>
-              <button onclick="selectModel('kbn-2b-2050')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KBN 2B 2050</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">RTS Serisi</div>
-              <button onclick="selectModel('rts-346-2b')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">RTS 346 2B</button>
-              <button onclick="selectModel('rts-346-4b')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">RTS 346 4B</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">PYT Serisi</div>
-              <button onclick="selectModel('pyt-40')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">PYT 40</button>
-              <button onclick="selectModel('pyt-90')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">PYT 90</button>
-              <button onclick="selectModel('pyt-750')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">PYT 750</button>
-              <button onclick="selectModel('pyt-800')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">PYT 800</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">MST Serisi</div>
-              <button onclick="selectModel('mst-pro-02')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">MST PRO 02</button>
-              <button onclick="selectModel('mts-lvb-60')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">MTS LVB 60</button>
-              <button onclick="selectModel('mst-lvb-100')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">MST LVB 100</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">ULT Serisi</div>
-              <button onclick="selectModel('ult-m40')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">ULT M40</button>
-              <button onclick="selectModel('ult-m60')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">ULT M60</button>
-              <button onclick="selectModel('ult-m80')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">ULT M80</button>
-              <button onclick="selectModel('ult-m100')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">ULT M100</button>
-              <button onclick="selectModel('ult-m140')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">ULT M140</button>
-              <button onclick="selectModel('ult-m400-1b-l')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">ULT M400 1B L</button>
-              <div class="px-3 py-2 text-xs font-700 text-gray-500 uppercase tracking-wide mt-2">KNV Serisi</div>
-              <button onclick="selectModel('knv-30-3000-2b')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KNV 30 3000 2B</button>
-              <button onclick="selectModel('knv-60-4250-1b')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KNV 60 4250 1B</button>
-              <button onclick="selectModel('knv-60-6000-2b')" class="w-full text-left px-3 py-2 rounded text-sm hover:bg-gray-100 transition">KNV 60 6000 2B</button>
-            </div>
-          </div>
         </div>
         <span id="kf-save-name" style="display:none;font-size:12px;font-weight:700;color:#16a34a;padding:5px 10px;background:#f0fdf4;border-radius:7px;border:1.5px solid #bbf7d0;white-space:nowrap;align-items:center;"></span>
         <span id="kf-sync-st" style="font-size:11px;font-weight:700;padding:0 4px;color:#6b7280;"></span>
@@ -332,6 +350,7 @@
         <button onclick="ymAc('havuz')" class="kfhb kfhb-grn kh-editor-only" title="Yeni madde: grup, KOD önerisi, model seçimi, toplu ekleme"><i data-lucide="plus-circle" class="w-4 h-4"></i><span class="kfhb-lbl">Yeni Madde</span></button>
         <button onclick="khAddRow()" class="kfhb kfhb-grn kh-editor-only" title="Seçili satırın altına kopyasını ekle (Ctrl+Enter) — model atamaları da kopyalanır"><i data-lucide="plus" class="w-4 h-4"></i><span class="kfhb-lbl">Satır Ekle</span></button>
         <button onclick="khTopluAta()" class="kfhb kfhb-tel kh-editor-only" title="Seçili maddeleri modellere toplu ata / kaldır"><i data-lucide="check-square" class="w-4 h-4"></i><span class="kfhb-lbl">Toplu Ata</span></button>
+        <button onclick="khAtamaKopyala()" class="kfhb kfhb-tel kh-editor-only" title="Bir modelin madde atamalarını başka modellere kopyala (yeni KBN modellerini eski KBN'den doldur)"><i data-lucide="copy" class="w-4 h-4"></i><span class="kfhb-lbl">Atama Kopyala</span></button>
         <button onclick="khForceReload()" class="kfhb kfhb-pur" title="Supabase'den Yenile"><i data-lucide="refresh-cw" class="w-4 h-4"></i><span class="kfhb-lbl">Yenile</span></button>
         <button onclick="kxDriveBackup()" class="kfhb kh-editor-only" title="Google Drive'a Yedekle" style="background:#fff;color:#374151;border:1.5px solid #e5e7eb;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="flex-shrink:0"><path d="M6.28 19l-4.03-6.97L5.66 7h12.68l3.41 5.03L17.72 19H6.28z" fill="#4285F4"/><path d="M15.73 19l3.41-5.97H5.66L2.25 19h13.48z" fill="#0F9D58"/><path d="M5.66 7l4.03 6.97h4.62L18.34 7H5.66z" fill="#FBBC05"/></svg><span class="kfhb-lbl">Yedekle</span></button>
         <span id="kh-sync-st" style="font-size:11px;font-weight:700;padding:0 4px;"></span>
@@ -449,39 +468,6 @@
     'rapor': { title: 'Rapor', desc: 'Kalite kontrol raporlarını görüntüleyin ve indirin.' },
     'test-cihazlari': { title: 'Test Cihazları', desc: 'Kalite kontrol testlerinde kullanılan cihazlar ve test yöntemleri.' },
     'ayarlar': { title: 'Ayarlar', desc: 'Personel listeleri, hata sorumluluğu ve sistem durumu.' },
-    'lym-950': { title: 'LYM 950', desc: 'LYM 950 modeli kalite kontrol parametreleri.' },
-    'lym-1150': { title: 'LYM 1150', desc: 'LYM 1150 modeli kalite kontrol parametreleri.' },
-    'lym-1350': { title: 'LYM 1350', desc: 'LYM 1350 modeli kalite kontrol parametreleri.' },
-    'lym-1500': { title: 'LYM 1500', desc: 'LYM 1500 modeli kalite kontrol parametreleri.' },
-    'vdl-2500': { title: 'VDL 2500', desc: 'VDL 2500 modeli kalite kontrol parametreleri.' },
-    'vdl-3500': { title: 'VDL 3500', desc: 'VDL 3500 modeli kalite kontrol parametreleri.' },
-    'vdl-4250': { title: 'VDL 4250', desc: 'VDL 4250 modeli kalite kontrol parametreleri.' },
-    'vdl-5500': { title: 'VDL 5500', desc: 'VDL 5500 modeli kalite kontrol parametreleri.' },
-    'vdl-6500': { title: 'VDL 6500', desc: 'VDL 6500 modeli kalite kontrol parametreleri.' },
-    'kbn-1b-1650': { title: 'KBN 1B 1650', desc: 'KBN 1B 1650 modeli kalite kontrol parametreleri.' },
-    'kbn-1b-1850': { title: 'KBN 1B 1850', desc: 'KBN 1B 1850 modeli kalite kontrol parametreleri.' },
-    'kbn-1b-2050': { title: 'KBN 1B 2050', desc: 'KBN 1B 2050 modeli kalite kontrol parametreleri.' },
-    'kbn-2b-1650': { title: 'KBN 2B 1650', desc: 'KBN 2B 1650 modeli kalite kontrol parametreleri.' },
-    'kbn-2b-1850': { title: 'KBN 2B 1850', desc: 'KBN 2B 1850 modeli kalite kontrol parametreleri.' },
-    'kbn-2b-2050': { title: 'KBN 2B 2050', desc: 'KBN 2B 2050 modeli kalite kontrol parametreleri.' },
-    'rts-346-2b': { title: 'RTS 346 2B', desc: 'RTS 346 2B modeli kalite kontrol parametreleri.' },
-    'rts-346-4b': { title: 'RTS 346 4B', desc: 'RTS 346 4B modeli kalite kontrol parametreleri.' },
-    'pyt-40': { title: 'PYT 40', desc: 'PYT 40 modeli kalite kontrol parametreleri.' },
-    'pyt-90': { title: 'PYT 90', desc: 'PYT 90 modeli kalite kontrol parametreleri.' },
-    'pyt-750': { title: 'PYT 750', desc: 'PYT 750 modeli kalite kontrol parametreleri.' },
-    'pyt-800': { title: 'PYT 800', desc: 'PYT 800 modeli kalite kontrol parametreleri.' },
-    'mst-pro-02': { title: 'MST PRO 02', desc: 'MST PRO 02 modeli kalite kontrol parametreleri.' },
-    'mts-lvb-60': { title: 'MTS LVB 60', desc: 'MTS LVB 60 modeli kalite kontrol parametreleri.' },
-    'mst-lvb-100': { title: 'MST LVB 100', desc: 'MST LVB 100 modeli kalite kontrol parametreleri.' },
-    'ult-m40': { title: 'ULT M40', desc: 'ULT M40 modeli kalite kontrol parametreleri.' },
-    'ult-m60': { title: 'ULT M60', desc: 'ULT M60 modeli kalite kontrol parametreleri.' },
-    'ult-m80': { title: 'ULT M80', desc: 'ULT M80 modeli kalite kontrol parametreleri.' },
-    'ult-m100': { title: 'ULT M100', desc: 'ULT M100 modeli kalite kontrol parametreleri.' },
-    'ult-m140': { title: 'ULT M140', desc: 'ULT M140 modeli kalite kontrol parametreleri.' },
-    'ult-m400-1b-l': { title: 'ULT M400 1B L', desc: 'ULT M400 1B L modeli kalite kontrol parametreleri.' },
-    'knv-30-3000-2b': { title: 'KNV 30 3000 2B', desc: 'KNV 30 3000 2B modeli kalite kontrol parametreleri.' },
-    'knv-60-4250-1b': { title: 'KNV 60 4250 1B', desc: 'KNV 60 4250 1B modeli kalite kontrol parametreleri.' },
-    'knv-60-6000-2b': { title: 'KNV 60 6000 2B', desc: 'KNV 60 6000 2B modeli kalite kontrol parametreleri.' },
   };
 
   // Varsayılan: tüm seri alt menüleri kapalı (açılışta kxCollapseAllSeries ile uygulanır)
@@ -529,12 +515,18 @@
     { id: 'vdl-4250',      label: 'VDL 4250',      series: 'VDL' },
     { id: 'vdl-5500',      label: 'VDL 5500',      series: 'VDL' },
     { id: 'vdl-6500',      label: 'VDL 6500',      series: 'VDL' },
-    { id: 'kbn-1b-1650',   label: 'KBN 1B 1650',   series: 'KBN' },
-    { id: 'kbn-1b-1850',   label: 'KBN 1B 1850',   series: 'KBN' },
-    { id: 'kbn-1b-2050',   label: 'KBN 1B 2050',   series: 'KBN' },
-    { id: 'kbn-2b-1650',   label: 'KBN 2B 1650',   series: 'KBN' },
-    { id: 'kbn-2b-1850',   label: 'KBN 2B 1850',   series: 'KBN' },
-    { id: 'kbn-2b-2050',   label: 'KBN 2B 2050',   series: 'KBN' },
+    // KBN (2026-12 güncel liste): bölme 1B/2B × tip E/P × boy → kbn-1b-e-1350 … kbn-2b-p-2050.
+    // grup + boy: model seçicide ve yan menüde bölme × boy tablosu olarak gösterilir.
+    ...['1B E', '1B P', '2B E', '2B P'].flatMap(grup => ['1350', '1500', '1650', '1850', '2050'].map(boy =>
+      ({ id: 'kbn-' + grup.toLowerCase().replace(' ', '-') + '-' + boy, label: 'KBN ' + grup + ' ' + boy, series: 'KBN', grup, boy }))),
+    // Eski KBN modelleri: SİLİNMEZ. Bu modellerle kaydedilmiş formlar ve havuzdaki atamaları olduğu gibi kalır.
+    // Seçicide yalnızca "Eski modeller" altında görünür; etiket (label) değiştirilmez, formlara aynen yazılır.
+    { id: 'kbn-1b-1650',   label: 'KBN 1B 1650',   series: 'KBN', eski: true },
+    { id: 'kbn-1b-1850',   label: 'KBN 1B 1850',   series: 'KBN', eski: true },
+    { id: 'kbn-1b-2050',   label: 'KBN 1B 2050',   series: 'KBN', eski: true },
+    { id: 'kbn-2b-1650',   label: 'KBN 2B 1650',   series: 'KBN', eski: true },
+    { id: 'kbn-2b-1850',   label: 'KBN 2B 1850',   series: 'KBN', eski: true },
+    { id: 'kbn-2b-2050',   label: 'KBN 2B 2050',   series: 'KBN', eski: true },
     { id: 'rts-346-2b',    label: 'RTS 346 2B',    series: 'RTS' },
     { id: 'rts-346-4b',    label: 'RTS 346 4B',    series: 'RTS' },
     { id: 'pyt-40',        label: 'PYT 40',        series: 'PYT' },
@@ -554,6 +546,51 @@
     { id: 'knv-60-4250-1b',label: 'KNV 60 4250 1B',series: 'KNV' },
     { id: 'knv-60-6000-2b',label: 'KNV 60 6000 2B',series: 'KNV' },
   ];
+  const KH_SERILER = [...new Set(KH_MODELS.map(m => m.series))];
+  // Ekranda gösterilen model adı: eski modellere "(eski)" eklenir (formlara yazılan etiket değişmez)
+  function khModelAd(m) { return m ? m.label + (m.eski ? ' (eski)' : '') : ''; }
+  const khAktifModeller = () => KH_MODELS.filter(m => !m.eski);
+  KH_MODELS.forEach(m => { pageContents[m.id] = { title: khModelAd(m), desc: m.label + ' modeli kalite kontrol parametreleri.' }; });
+  KH_SERILER.forEach(se => { if (!(se.toLowerCase() in seriesStates)) seriesStates[se.toLowerCase()] = false; });
+
+  // Yan menüdeki seri / model listesi KH_MODELS'ten üretilir (yeni model için yalnızca KH_MODELS'e eklemek yeter).
+  // Her seri kısa düğmelerden oluşan bir tablo: seri adı başlıkta yazdığı için düğmede yalnızca model kısmı
+  // (LYM 1150 → 1150, ULT M400 1B L → M400 1B L). KBN bölme/tip satırları × boy sütunları.
+  function kxSeriMenuCiz() {
+    const el = document.getElementById('kx-seri-menu');
+    if (!el) return;
+    const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const kisa = m => m.label.split(' ').slice(1).join(' ') || m.label;
+    const mini = (m, yazi) => `<button onclick="navigate('${m.id}')" data-page="${m.id}" class="nav-mini${m.eski ? ' eski' : ''}${yazi.length > 6 ? ' uzun' : ''}" title="${esc(khModelAd(m))}">${esc(yazi)}</button>`;
+    // 5'ten fazla model dengeli satırlara bölünür (6 → 3 + 3)
+    const tablo = liste => {
+      const sutun = Math.ceil(liste.length / Math.ceil(liste.length / 5));
+      return `<div class="kx-nt"><div class="kx-nt-r" style="grid-template-columns:repeat(${sutun},1fr);">${liste.map(m => mini(m, kisa(m))).join('')}</div></div>`;
+    };
+    el.innerHTML = KH_SERILER.map(se => {
+      const k = se.toLowerCase();
+      const ms = KH_MODELS.filter(m => m.series === se);
+      const aktif = ms.filter(m => !m.eski), eski = ms.filter(m => m.eski);
+      const gruplu = aktif.filter(m => m.grup), duz = aktif.filter(m => !m.grup);
+      let ic = duz.length ? tablo(duz) : '';
+      if (gruplu.length) {
+        const boylar = [...new Set(gruplu.map(m => m.boy))];
+        ic += '<div class="kx-nt">' + [...new Set(gruplu.map(m => m.grup))].map(g =>
+          `<div class="kx-nt-r" style="grid-template-columns:36px repeat(${boylar.length},1fr);"><span class="kx-nt-g">${esc(g)}</span>`
+          + boylar.map(b => { const m = gruplu.find(x => x.grup === g && x.boy === b); return m ? `<button onclick="navigate('${m.id}')" data-page="${m.id}" class="nav-mini" title="${esc(m.label)}">${esc(b)}</button>` : '<span></span>'; }).join('')
+          + '</div>').join('') + '</div>';
+      }
+      if (eski.length) ic += `<button type="button" class="kx-nt-eski" onclick="kxEskiMenu(this)">Eski modeller (${eski.length}) <span>▾</span></button><div class="kx-nt-eski-l" style="display:none;">${tablo(eski)}</div>`;
+      return `<button onclick="toggleSeries('${k}')" class="series-toggle w-full flex items-center justify-between pt-3 pb-1 px-4 text-[10px] font-700 text-red-500 uppercase tracking-widest hover:text-red-600 transition"> <span>${esc(se)} Serisi</span> <i data-lucide="chevron-down" class="w-4 h-4 series-chevron-${k} transition-transform"></i> </button>
+     <div id="${k}-models" class="space-y-0">${ic}</div>`;
+    }).join('');
+  }
+  function kxEskiMenu(b) {
+    const l = b.nextElementSibling, ac = l.style.display === 'none';
+    l.style.display = ac ? '' : 'none';
+    b.querySelector('span').textContent = ac ? '▴' : '▾';
+  }
+  kxSeriMenuCiz();
 
   // ── Supabase config ──────────────────────────────────────────────────────────
   const KH_DATA_VERSION = 'v3'; // Bunu artırınca tüm cihazlarda localStorage temizlenir
@@ -792,6 +829,7 @@
       await khLoadFromSupabase(ilk ? null : () => !KH._dirty && !PH._dirty && !KH.editCell);
       khSyncStatus('ok');
       console.log('[KaliteX] Supabase\'den yüklendi ✓');
+      setTimeout(kxKbnGecis, 1500); // v32: yeni KBN modellerini bir kez doldur (yalnızca düzenleyici)
     } catch(e) {
       KH._ready = false;
       // Bağlantı var görünüyor ama sunucuya ulaşılamıyor (zayıf Wi-Fi vb.) → önbellek
@@ -1205,6 +1243,8 @@
     'RTS2B':'rts-346-2b','RTS4B':'rts-346-4b','ULT400':'ult-m400-1b-l',
     'KNV303000':'knv-30-3000-2b','KNV604250':'knv-60-4250-1b','KNV606000':'knv-60-6000-2b',
   };
+  // Yeni KBN modelleri: CSV başlığı model adının boşluksuz hali (KBN1BE1350 … KBN2BP2050)
+  KH_MODELS.filter(m => m.grup).forEach(m => { KH_CSV_MAP[m.label.replace(/\s+/g, '')] = m.id; });
 
   function khImportCSV() {
     if (!khCanEdit()) return;
@@ -1714,7 +1754,7 @@
     mxCols().forEach((m, mi) => {
       const ci = KH_FIXED.length + mi;
       const sorted = ss.col === ci;
-      h += `<th class="khth khxth" data-ci="${ci}"><div class="khth-inner"><span style="white-space:nowrap;">${m.label}</span><button class="khsb" onclick="khTS(${ci})" title="Sırala">${sorted?(ss.asc?'▲':'▼'):'⇅'}</button></div></th>`;
+      h += `<th class="khth khxth${m.eski ? ' khth-eski' : ''}" data-ci="${ci}"${m.eski ? ' title="Eski model: yeni formlarda kullanılmıyor, atamaları korunuyor"' : ''}><div class="khth-inner"><span style="white-space:nowrap;">${khEsc(khModelAd(m))}</span><button class="khsb" onclick="khTS(${ci})" title="Sırala">${sorted?(ss.asc?'▲':'▼'):'⇅'}</button></div></th>`;
     });
     h += `<th class="khth" style="border:none;background:#dc2626;"></th></tr>`;
     const thead = document.getElementById('kh-thead');
@@ -2324,7 +2364,12 @@
               if (at === 'T') {
                 html += `<td class="kf-cell kf-sonuc-t" data-ri="${ri}" data-ci="${ci}">${kfSegHtml(ri, raw)}</td>`;
               } else if (at === 'N') {
-                html += `<td class="kf-cell kf-sonuc-n" data-ri="${ri}" data-ci="${ci}" onclick="kfKbOpen(${ri},'N')"><div class="kf-cv kf-cv-c${!raw?' kf-ph':''}">${raw||'—'}</div>${kxOncekiHtml(row[0])}</td>`;
+                // Akım maddesi (yeni form): "L1 / L2 / L3" üç değer ya da 1P ile tek değer
+                const f3 = kf3Faz(row), fz = f3 && kxFazlar(raw), tek = f3 ? kxTekFaz(raw) : null;
+                const ic = !raw ? (f3 ? 'L1 / L2 / L3' : '—')
+                  : fz ? kfEsc(fz.join(' / '))
+                  : tek != null ? kfEsc(tek) + '<span class="kf-1p">1P</span>' : kfEsc(raw);
+                html += `<td class="kf-cell kf-sonuc-n${f3 ? ' kf-3f' : ''}" data-ri="${ri}" data-ci="${ci}" onclick="kfKbOpen(${ri},'N')"><div class="kf-cv kf-cv-c${!raw?' kf-ph':''}">${ic}</div>${kxOncekiHtml(row[0])}</td>`;
               } else if (at === 'TN') {
                 const kod0 = (row[0]||'').toUpperCase().trim();
                 if (kod0 === 'K9011') {
@@ -2358,7 +2403,12 @@
           html += `</tr>`;
         }
         if (!window.kfData.some(r => r[6] === 1)) {
-          html = `<tr class="kf-hint"><td colspan="8">Kontrole başlamak için üstteki <b>Model</b> (Proje Formu'nda <b>Proje</b>) butonundan makineyi seçin.</td></tr>` + html;
+          const _pf = currentPage === 'proje-formu', _secili = _pf ? window.kfCurrentProjectLabel : window.kfCurrentModelLabel;
+          html = (_secili
+            ? (_pf
+              ? `<tr class="kf-hint"><td colspan="8"><b>${kfEsc(_secili)}</b> projesine Proje Havuzu'nda henüz madde atanmamış.</td></tr>`
+              : `<tr class="kf-hint"><td colspan="8"><b>${kfEsc(_secili)}</b> modeline havuzda henüz madde atanmamış. Kalite Havuzu'nda <b>Atama Kopyala</b> ile başka bir modelin maddelerini kopyalayabilir ya da maddeleri tek tek atayabilirsiniz.</td></tr>`)
+            : `<tr class="kf-hint"><td colspan="8">Kontrole başlamak için üstteki <b>Model</b> (Proje Formu'nda <b>Proje</b>) butonundan makineyi seçin.</td></tr>`) + html;
         }
         kfStatusRender();
         setTimeout(kfNavYenile, 0);
@@ -2617,7 +2667,7 @@
         const rows = isProjectPage ? phGetProjectParams(_mpId) : khGetModelParams(_mpId);
         const emptyMsg = isProjectPage
           ? 'Bu proje için Proje Havuzunda atama bulunamadı.'
-          : 'Bu model için Kalite Havuzunda atama bulunamadı.';
+          : 'Bu model için Kalite Havuzunda atama bulunamadı. Kalite Havuzu → Atama Kopyala ile başka bir modelin maddelerini kopyalayabilirsiniz.';
 
         function _mpRows() {
           if (!rows.length) return `<tr><td colspan="8" style="text-align:center;padding:32px;color:#9ca3af;font-size:13px;">${emptyMsg}</td></tr>`;
@@ -2693,6 +2743,7 @@
       const isActive = btn.dataset.page === currentPage;
       btn.className = `nav-btn w-full text-left px-4 py-2.5 rounded-lg text-sm font-600 transition-all ${isActive ? 'bg-red-50 text-red-700' : 'text-gray-600 hover:bg-gray-100'}`;
     });
+    document.querySelectorAll('.nav-mini').forEach(b => b.classList.toggle('on', b.dataset.page === currentPage));
   }
 
   function toggleSeries(series) {
@@ -2992,24 +3043,116 @@
     }
   }
 
-  function toggleModelDropdown() {
-    const dropdown = document.getElementById('model-dropdown');
-    const chevron = document.getElementById('model-chevron');
-    const btn = document.getElementById('model-select-btn');
-    const isHidden = dropdown.classList.contains('hidden');
-    if (isHidden) {
-      const r = btn.getBoundingClientRect();
-      dropdown.style.top = (r.bottom + 4) + 'px';
-      dropdown.style.left = r.left + 'px';
-      // Ekran dışına taşmasın
-      dropout_fix: {
-        const w = dropdown.offsetWidth || 256;
-        if (r.left + w > window.innerWidth) dropdown.style.left = (r.right - w) + 'px';
-      }
-    }
-    dropdown.classList.toggle('hidden');
-    chevron.style.transform = dropdown.classList.contains('hidden') ? 'rotate(0deg)' : 'rotate(180deg)';
+  // ── Model seçici (Kalite Formu) ──────────────────────────────────────────
+  // Arama, son kullanılanlar, seri sekmeleri; KBN gibi grup/boy tanımlı seriler bölme × boy tablosu.
+  // Her düğmede modele havuzda atanmış madde sayısı görünür ("boş" = henüz madde atanmamış).
+  const KX_SON_MODEL = 'kx_son_modeller';
+  let _mp = { seri: '', ara: '', eski: false };
+  function kxSonModeller() {
+    try { return JSON.parse(localStorage.getItem(KX_SON_MODEL) || '[]').filter(id => KH_MODELS.some(m => m.id === id && !m.eski)).slice(0, 6); }
+    catch (e) { return []; }
   }
+  function kxSonModelEkle(id) {
+    try { localStorage.setItem(KX_SON_MODEL, JSON.stringify([id, ...kxSonModeller().filter(x => x !== id)].slice(0, 6))); } catch (e) { /* yoksay */ }
+  }
+  // Modele havuzda atanmış madde sayısı
+  function khModelSayisi(mid) {
+    const o = KH.assignments[mid] || {};
+    let n = 0;
+    for (const ri in o) if (o[ri] && KH.paramData[ri] && KH.paramData[ri][0]) n++;
+    return n;
+  }
+  function toggleModelDropdown() {
+    const o = document.getElementById('kx-mp');
+    if (o && o.style.display === 'flex') { kxMpKapat(); return; }
+    const cur = KH_MODELS.find(m => m.id === window.kfCurrentModel);
+    const son = KH_MODELS.find(m => m.id === kxSonModeller()[0]);
+    _mp = { seri: (cur || son || KH_MODELS[0]).series, ara: '', eski: !!(cur && cur.eski) };
+    let ov = o;
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'kx-mp';
+      ov.className = 'kmp-ov';
+      ov.innerHTML = `<div class="kmp" role="dialog" aria-modal="true" aria-label="Model seç">
+        <div class="kmp-bas"><b>Model seç</b><button type="button" class="kmp-x" onclick="kxMpKapat()" aria-label="Kapat">✕</button></div>
+        <input id="kmp-ara" class="kmp-ara" type="search" autocomplete="off" placeholder="Ara: 1350, 2B P, LYM 950…" oninput="kxMpAra(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();kxMpIlk();}">
+        <div id="kmp-govde" class="kmp-govde"></div>
+      </div>`;
+      ov.addEventListener('click', e => { if (e.target === ov) kxMpKapat(); });
+      document.body.appendChild(ov);
+    }
+    document.getElementById('kmp-ara').value = '';
+    kxMpCiz();
+    ov.style.display = 'flex';
+    const ch = document.getElementById('model-chevron');
+    if (ch) ch.style.transform = 'rotate(180deg)';
+    // Dokunmatik ekranda klavye kendiliğinden açılmasın; farede arama kutusu hazır olsun
+    if (window.matchMedia && window.matchMedia('(pointer:fine)').matches) setTimeout(() => document.getElementById('kmp-ara')?.focus(), 30);
+  }
+  function kxMpKapat() {
+    const o = document.getElementById('kx-mp');
+    if (o) o.style.display = 'none';
+    const ch = document.getElementById('model-chevron');
+    if (ch) ch.style.transform = 'rotate(0deg)';
+  }
+  function kxMpAra(v) { _mp.ara = String(v || ''); kxMpCiz(); }
+  function kxMpSeri(se) { _mp.seri = se; _mp.ara = ''; const a = document.getElementById('kmp-ara'); if (a) a.value = ''; kxMpCiz(); }
+  function kxMpEski() { _mp.eski = !_mp.eski; kxMpCiz(); }
+  function kxMpNorm(x) { return String(x || '').toLocaleUpperCase('tr-TR').replace(/\s+/g, ''); }
+  // "1350" → bütün 1350'ler, "2b p 18" / "2BP18" → KBN 2B P 1850; yeni modeller önce, eskiler sonra
+  function kxMpBul(q) {
+    const tam = kxMpNorm(q), parca = String(q || '').toLocaleUpperCase('tr-TR').split(/\s+/).filter(Boolean);
+    if (!tam) return [];
+    return KH_MODELS.filter(m => { const l = kxMpNorm(m.label); return l.includes(tam) || parca.every(p => l.includes(p)); })
+      .sort((a, b) => (a.eski ? 1 : 0) - (b.eski ? 1 : 0));
+  }
+  function kxMpIlk() { const r = kxMpBul(_mp.ara); if (r.length) selectModel(r[0].id); }
+  function kxMpDugme(m, ad, sayi, kisa) {
+    const on = m.id === window.kfCurrentModel;
+    const alt = sayi == null ? '' : `<span class="kmp-n">${sayi ? sayi + (kisa ? '' : ' madde') : 'boş'}</span>`;
+    return `<button type="button" class="kmp-m${on ? ' on' : ''}${m.eski ? ' eski' : ''}${sayi === 0 ? ' bos' : ''}" onclick="selectModel('${m.id}')" title="${kfHEsc(khModelAd(m))}${sayi == null ? '' : ' — ' + sayi + ' madde'}">`
+      + `<span class="kmp-ad">${kfHEsc(ad)}</span>${alt}</button>`;
+  }
+  function kxMpCiz() {
+    const g = document.getElementById('kmp-govde');
+    if (!g) return;
+    const esc = kfHEsc;
+    const hazir = KH.paramData && KH.paramData.some(r => r && r[0]);
+    const say = id => hazir ? khModelSayisi(id) : null;
+    const kisa = m => m.label.startsWith(m.series + ' ') ? m.label.slice(m.series.length + 1) : m.label;
+    if (_mp.ara.trim()) {
+      const r = kxMpBul(_mp.ara);
+      g.innerHTML = r.length ? `<div class="kmp-izgara">${r.map(m => kxMpDugme(m, khModelAd(m), say(m.id))).join('')}</div>` : '<div class="kmp-yok">Eşleşen model yok</div>';
+      return;
+    }
+    let h = '';
+    const son = kxSonModeller();
+    if (son.length) h += `<div class="kmp-son"><span>Son:</span>${son.map(id => `<button type="button" class="kmp-c${id === window.kfCurrentModel ? ' on' : ''}" onclick="selectModel('${id}')">${esc(KH_MODELS.find(x => x.id === id).label)}</button>`).join('')}</div>`;
+    h += `<div class="kmp-sek" style="grid-template-columns:repeat(${KH_SERILER.length},1fr);">${KH_SERILER.map(se => `<button type="button" class="${se === _mp.seri ? 'on' : ''}" onclick="kxMpSeri('${se}')">${se}</button>`).join('')}</div>`;
+    const ms = KH_MODELS.filter(m => m.series === _mp.seri);
+    const aktif = ms.filter(m => !m.eski), eski = ms.filter(m => m.eski);
+    const tekil = aktif.filter(m => !m.grup), gruplu = aktif.filter(m => m.grup);
+    if (tekil.length) h += `<div class="kmp-izgara">${tekil.map(m => kxMpDugme(m, kisa(m), say(m.id))).join('')}</div>`;
+    if (gruplu.length) {
+      const boylar = [...new Set(gruplu.map(m => m.boy))];
+      h += `<div class="kmp-tablo" style="grid-template-columns:auto repeat(${boylar.length},1fr);">`
+        + [...new Set(gruplu.map(m => m.grup))].map(gr => `<span class="kmp-g">${esc(gr)}</span>` + boylar.map(b => {
+            const m = gruplu.find(x => x.grup === gr && x.boy === b);
+            return m ? kxMpDugme(m, b, say(m.id), true) : '<span></span>';
+          }).join('')).join('')
+        + '</div>';
+    }
+    if (eski.length) {
+      h += `<button type="button" class="kmp-eski-ac" onclick="kxMpEski()">${_mp.eski ? '▴' : '▾'} Eski ${esc(_mp.seri)} modelleri (${eski.length}) — eski formlar için</button>`;
+      if (_mp.eski) h += `<div class="kmp-izgara">${eski.map(m => kxMpDugme(m, kisa(m) + ' (eski)', say(m.id))).join('')}</div>`;
+    }
+    g.innerHTML = h;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const o = document.getElementById('kx-mp');
+    if (o && o.style.display === 'flex') { kxMpKapat(); e.stopPropagation(); }
+  }, true);
 
   // Formda doldurulmuş veri var mı?
   function kfFormHasData() {
@@ -3030,10 +3173,7 @@
   }
 
   function selectModel(modelId) {
-    const dropdown = document.getElementById('model-dropdown');
-    if (dropdown) dropdown.classList.add('hidden');
-    const chevron = document.getElementById('model-chevron');
-    if (chevron) chevron.style.transform = 'rotate(0deg)';
+    kxMpKapat();
 
     // Aynı model veya henüz model seçilmemiş — direkt yükle
     if (!window.kfCurrentModel || window.kfCurrentModel === modelId) {
@@ -3068,6 +3208,7 @@
     const params = khGetModelParams(modelId);
     window.kfCurrentModel = modelId;
     window.kfCurrentModelLabel = model ? model.label : modelId;
+    if (model) kxSonModelEkle(modelId);
     window.kfModelRows = params;
     // Mevcut cevapları (sütun 3-5) KOD ile eşleştir, model verisini (sütun 0-2) havuz sırasına göre yükle
     const oldByKod = {};
@@ -3191,12 +3332,59 @@
   };
   window.kfGroupAllEvet = grupAdi => window.kfGroupAll(grupAdi, 'EVET');
 
+  // ── Akım ölçümü: 3 faz (L1 / L2 / L3) ya da 1P (v32, kullanıcı istedi 2026-12-03) ──
+  // Motorlar çoğunlukla 3 fazlı: akım maddesinde her faz ayrı kutuya yazılır; tek fazlı motor / eleman için
+  // tuş takımındaki 1P ile tek değer girilir. Kapsam: açıklamasında AKIM geçen sayı maddeleri (motor, ısıtıcı,
+  // ultrasonik ünite, makine toplam akımı); kaçak akım (mA) ve MKŞ akım AYARI tek değerdir, hariç.
+  // Yalnızca bu sürümle açılan YENİ formlarda (window.kfAkim3) devrededir — eski formlar eskisi gibi tek kutu.
+  // SONUÇ hücresindeki kayıt: "4.2 / 4.3 / 4.1" (3 faz) · "2.5 (1P)" (tek faz) · "KD". Raporlar (PDF, Excel,
+  // arşiv) değeri olduğu gibi yazar; tek fazlı olduğu raporda da "(1P)" diye görünür.
+  function kxAkimMi(row) {
+    if (!row || row[6] !== 1 || String(row[7] || '').toUpperCase().trim() !== 'N') return false;
+    const a = String(row[1] || '').toLocaleUpperCase('tr-TR');
+    return a.includes('AKIM') && !a.includes('KAÇAK') && !a.includes('AYAR');
+  }
+  function kf3Faz(row) { return !!window.kfAkim3 && kxAkimMi(row); }
+  function kxFazlar(v) {
+    const p = String(v == null ? '' : v).split('/').map(s => s.trim());
+    return p.length === 3 ? p : null;
+  }
+  // "2.5 (1P)" → "2.5"; tek faz işareti yoksa null
+  function kxTekFaz(v) {
+    const m = /^(.*\S)\s*\(1P\)$/i.exec(String(v == null ? '' : v).trim());
+    return m ? m[1] : null;
+  }
+  // Sayı tuşu → yeni değer (KD'li kutuya sayı girilirse KD silinir; en çok 6 hane)
+  function kfKbSayi(v, ch) {
+    v = v === 'KD' ? '' : String(v || '');
+    if (ch === 'BS') return v.slice(0, -1);
+    if (ch === 'C') return '';
+    if (ch === 'PM') return v.startsWith('-') ? v.substring(1) : (v ? '-' + v : '');
+    if (ch === 'DOT') return v.includes('.') ? v : (v || '0') + '.';
+    return v.replace(/[-\.]/g, '').length < 6 ? v + ch : v;
+  }
+  // 3 fazda sıradaki boş kutu: önce sağdakiler, sonra baştakiler (hepsi doluysa -1)
+  function kfKbSiradakiBos(kb) {
+    for (let k = 1; k <= 3; k++) { const j = (kb.aktif + k) % 3; if (!kb.vals[j]) return j; }
+    return -1;
+  }
+
   window.kfKbOpen = function(ri, type) {
     if (!window.kfData || !window.kfData[ri]) return;
-    window.kfKb.ri = ri;
-    window.kfKb.type = type;
-    window.kfKb.val = window.kfData[ri][3] || '';
-    window.kfKb.shift = false;
+    const kb = window.kfKb;
+    kb.ri = ri;
+    kb.type = type;
+    kb.val = window.kfData[ri][3] || '';
+    kb.shift = false;
+    // Akım maddesi (yeni form): üç faz kutusu; tek değer kayıtlıysa 1P açılır
+    kb.faz = 0; kb.vals = null; kb.aktif = 0; kb.kd = false;
+    if (type === 'N' && kf3Faz(window.kfData[ri])) {
+      const fz = kxFazlar(kb.val), tek = kxTekFaz(kb.val);
+      if (fz) { kb.faz = 3; kb.vals = fz; kb.aktif = Math.max(0, fz.findIndex(v => !v)); kb.val = ''; }
+      else if (tek != null) { kb.faz = 1; kb.val = tek; }
+      else if (kb.val && kb.val !== 'KD') kb.faz = 1;
+      else { kb.faz = 3; kb.vals = ['', '', '']; kb.kd = kb.val === 'KD'; kb.val = ''; }
+    }
     const panel = document.getElementById('kf-kb');
     if (!panel) return;
     panel.className = 'kf-kb' + (type === 'TN' ? ' kf-kb-text' : '');
@@ -3212,6 +3400,20 @@
 
   window.kfKbOK = function() {
     const kb = window.kfKb;
+    if (kb.faz === 3) {
+      const dolu = kb.vals.filter(Boolean).length;
+      if (dolu && dolu < 3) {
+        // Üç faz da yazılmadan kaydedilmez: sıradaki boş faza geç
+        const j = kfKbSiradakiBos(kb);
+        if (j === kb.aktif) kfToast('L' + (j + 1) + ' boş — değerini yazın; tek fazlıysa 1P\'ye basın', 3000);
+        kb.aktif = j;
+        kfKbRender();
+        return;
+      }
+      kb.val = dolu === 3 ? kb.vals.map(v => v.replace(/\.$/, '')).join(' / ') : (kb.kd ? 'KD' : '');
+    } else if (kb.faz === 1 && kb.val && kb.val !== 'KD') {
+      kb.val = kb.val.replace(/\.$/, '') + ' (1P)'; // tek fazlı olduğu raporda da görünsün
+    }
     if (kb.ri >= 0 && window.kfData && window.kfData[kb.ri]) {
       window.kfData[kb.ri][3] = kb.val;
       if (kb.val) kfMarkStart();
@@ -3223,20 +3425,40 @@
 
   // Ölçüm bu makinede yok (ör. kurutma fanı) — tek dokunuşla KD yazılır, madde dolu sayılır
   window.kfKbKD = function() {
+    window.kfKb.faz = 0;
     window.kfKb.val = 'KD';
     kfKbOK();
+  };
+
+  // Akım maddesi: 3 faz ↔ 1P (tek fazlı motor / eleman)
+  window.kfKbFaz = function() {
+    const kb = window.kfKb;
+    if (kb.faz === 3) {
+      kb.faz = 1;
+      kb.val = kb.vals[kb.aktif] || kb.vals.find(Boolean) || (kb.kd ? 'KD' : '');
+      kb.vals = null;
+    } else if (kb.faz === 1) {
+      kb.faz = 3;
+      kb.kd = kb.val === 'KD';
+      kb.vals = [kb.kd ? '' : kb.val, '', ''];
+      kb.aktif = kb.vals[0] ? 1 : 0;
+      kb.val = '';
+    }
+    kfKbRender();
+  };
+  window.kfKbFazSec = function(i) {
+    const kb = window.kfKb;
+    if (kb.faz !== 3) return;
+    kb.aktif = i;
+    kfKbRender();
   };
 
   window.kfKbType = function(ch) {
     const kb = window.kfKb;
     const TR = {'ı':'I','i':'İ','ğ':'Ğ','ü':'Ü','ş':'Ş','ö':'Ö','ç':'Ç'};
     if (kb.type === 'N') {
-      if (kb.val === 'KD') kb.val = ''; // KD'li kutuya sayı girilirse KD silinir
-      if (ch === 'BS')       kb.val = kb.val.slice(0,-1);
-      else if (ch === 'C')   kb.val = '';
-      else if (ch === 'PM')  kb.val = kb.val.startsWith('-') ? kb.val.substring(1) : (kb.val ? '-'+kb.val : '');
-      else if (ch === 'DOT') { if (!kb.val.includes('.')) kb.val = (kb.val||'0')+'.'; }
-      else { if ((kb.val.replace(/[-\.]/g,'')).length < 6) kb.val += ch; }
+      if (kb.faz === 3) { kb.kd = false; kb.vals[kb.aktif] = kfKbSayi(kb.vals[kb.aktif], ch); }
+      else kb.val = kfKbSayi(kb.val, ch);
     } else {
       if (ch === 'BS') kb.val = kb.val.slice(0,-1);
       else if (ch === 'SP') { if (kb.val.length < 30) kb.val += ' '; }
@@ -3263,14 +3485,19 @@
     const TR = {'ı':'I','i':'İ','ğ':'Ğ','ü':'Ü','ş':'Ş','ö':'Ö','ç':'Ç'};
     let keys = '';
     if (isN) {
-      [['7','8','9','BS'],['4','5','6','C'],['1','2','3','KD'],['DOT','0','','OK']].forEach(row => {
+      // Akım maddesinde boş köşede 1P (3 faz girerken) / 3P (1P girerken) düğmesi.
+      // 3 fazda kutular dolmadıysa ✓ yerine ▶: sıradaki faza geçer.
+      const fazTus = kb.faz === 3 ? 'F1' : kb.faz === 1 ? 'F3' : '';
+      const dolu = kb.faz === 3 ? kb.vals.filter(Boolean).length : 0;
+      [['7','8','9','BS'],['4','5','6','C'],['1','2','3','KD'],['DOT','0',fazTus,'OK']].forEach(row => {
         keys += '<div class="kfkb-row">';
-        const lab = {'BS':'⌫','C':'C','PM':'±','DOT':'.','OK':'✓'};
+        const lab = {'BS':'⌫','C':'C','PM':'±','DOT':'.','OK': dolu && dolu < 3 ? '▶' : '✓'};
         const sp  = new Set(['BS','C','PM']);
         row.forEach(k => {
           if (!k) { keys += '<button class="kfkb-btn" style="visibility:hidden;pointer-events:none;"></button>'; return; }
           if (k === 'OK') { keys += `<button class="kfkb-btn kfkb-ok" onclick="kfKbOK()">${lab[k]}</button>`; return; }
           if (k === 'KD') { keys += `<button class="kfkb-btn kfkb-kd" onclick="kfKbKD()" title="Bu makinede yok — Kapsam Dışı">KD</button>`; return; }
+          if (k === 'F1' || k === 'F3') { keys += `<button class="kfkb-btn kfkb-faz" onclick="kfKbFaz()" title="${k === 'F1' ? 'Tek fazlı: tek değer gir' : 'Üç fazlı: L1, L2, L3 gir'}">${k === 'F1' ? '1P' : '3P'}</button>`; return; }
           const cls = sp.has(k) ? 'kfkb-btn kfkb-sp' : 'kfkb-btn';
           keys += `<button class="${cls}" onclick="kfKbType('${k}')">${lab[k]||k}</button>`;
         });
@@ -3295,12 +3522,21 @@
     const rawDisp = String(kb.val||'');
     const disp = isN ? (rawDisp||'0') : (rawDisp ? rawDisp.replace(/&/g,'&amp;').replace(/</g,'&lt;') : '—');
     const badge = !isN ? `<span style="font-size:10px;font-weight:400;opacity:.7;">${rawDisp.length}/30</span>` : '';
+    // Akım maddesi: başlıkta madde adı ve faz sayısı, 3 fazda L1 / L2 / L3 kutuları (dokununca o faza geçer)
+    const satir = kb.faz && window.kfData ? window.kfData[kb.ri] : null;
+    const baslik = satir
+      ? `<span class="kf-kb-ad" title="${kfHEsc(satir[1])}">⚡ ${kfHEsc(String(satir[1] || '').replace(/\s*AKIM DEĞERİ\s*$/i, ''))}</span><span class="kf-kb-fz">${kb.faz === 3 ? '3 FAZ' : '1 FAZ'}</span>`
+      : `<span>${isN ? '🔢 Sayı Girişi' : '⌨ Metin Girişi'} ${badge}</span>`;
+    const ekran = kb.faz === 3
+      ? '<div class="kf-kb-disp kf-kb-3f">' + kb.vals.map((v, i) =>
+          `<button type="button" class="kf-kb-l${i === kb.aktif ? ' on' : ''}" onclick="kfKbFazSec(${i})"><small>L${i + 1}</small><b>${v ? kfHEsc(v) : (kb.kd ? '<i>KD</i>' : '&nbsp;')}</b></button>`).join('') + '</div>'
+      : `<div class="kf-kb-disp">${disp}</div>`;
     panel.innerHTML = `
       <div class="kf-kb-hdr">
-        <span>${isN ? '🔢 Sayı Girişi' : '⌨ Metin Girişi'} ${badge}</span>
+        ${baslik}
         <button onclick="kfKbClose()">✕</button>
       </div>
-      <div class="kf-kb-disp">${disp}</div>
+      ${ekran}
       <div class="kf-kb-keys">${keys}</div>
     `;
   }
@@ -3406,7 +3642,8 @@
     if (saveBtn) kfNotesBindTap(saveBtn, kfNotesSave);
   }
 
-  // extra: { status: 'taslak'|'tamamlandi', photos: [{id,kod,path,loc,driveId?,size,w,h,at}] }
+  // extra: { status: 'taslak'|'tamamlandi', photos: [{id,kod,path,loc,driveId?,size,w,h,at}], akim3?: true }
+  // akim3: form v32 ve sonrasında açıldı — akım ölçümleri 3 faz girilir (eski formlarda alan yok, yazılmaz)
   function kfPackFormPayload(kfData, kfNotes, extra) {
     return {
       _v: 2,
@@ -3415,7 +3652,8 @@
       status: (extra && extra.status) || 'taslak',
       photos: JSON.parse(JSON.stringify((extra && extra.photos) || [])),
       sure: JSON.parse(JSON.stringify((extra && extra.sure) || {})),
-      cihazlar: JSON.parse(JSON.stringify((extra && extra.cihazlar) || []))
+      cihazlar: JSON.parse(JSON.stringify((extra && extra.cihazlar) || [])),
+      ...(extra && extra.akim3 ? { akim3: true } : {})
     };
   }
 
@@ -3427,7 +3665,8 @@
         status: data.status || '',
         photos: Array.isArray(data.photos) ? JSON.parse(JSON.stringify(data.photos)) : [],
         sure: data.sure && typeof data.sure === 'object' ? JSON.parse(JSON.stringify(data.sure)) : {},
-        cihazlar: Array.isArray(data.cihazlar) ? JSON.parse(JSON.stringify(data.cihazlar)) : []
+        cihazlar: Array.isArray(data.cihazlar) ? JSON.parse(JSON.stringify(data.cihazlar)) : [],
+        akim3: data.akim3 === true
       };
     }
     return {
@@ -3446,6 +3685,12 @@
   function kfFormGetPhotos(f) { return Array.isArray(f?.photos) ? f.photos : kfUnpackFormPayload(f?.data).photos; }
   function kfFormGetSure(f) { return (f?.sure && typeof f.sure === 'object') ? f.sure : kfUnpackFormPayload(f?.data).sure; }
   function kfFormGetCihazlar(f) { return Array.isArray(f?.cihazlar) ? f.cihazlar : kfUnpackFormPayload(f?.data).cihazlar; }
+  // Form 3 fazlı akım girişiyle mi açıldı? Bayrak yoksa (eski form ya da bayrağı taşımayan eski sürümle
+  // yeniden kaydedilmiş) akım maddesinde "a / b / c" değeri olan form da 3 fazlı sayılır.
+  function kfFormGetAkim3(f) {
+    if (f?.akim3 === true || kfUnpackFormPayload(f?.data).akim3) return true;
+    return kfFormGetRows(f).some(r => kxAkimMi(r) && (kxFazlar(r[3]) || kxTekFaz(r[3]) != null));
+  }
 
   // Doldurulma ilerlemesi: parametre satırlarından SONUÇ'u dolu olanlar
   function kfFormProgress(rows) {
@@ -3465,6 +3710,7 @@
     window.kfStatus = 'taslak';
     window.kfTiming = { start: null, end: null };
     window.kfDevices = [];                // yeni formda test cihazı kaydı yok (v31)
+    window.kfAkim3 = true;                // yeni formda akım ölçümleri 3 faz (v32); kayıtlı form yüklenince formdan okunur
     window._kfPhotoDeletes = [];
     window._kfShowEmpty = false;
   }
@@ -4291,7 +4537,7 @@
         model_label: entry.modelLabel || '',
         saved_at: entry.savedAt,
         updated_at: entry.updatedAt || new Date().toISOString(),
-        data: kfPackFormPayload(entry.data, entry.notes, { status: entry.status, photos: entry.photos, sure: entry.sure, cihazlar: entry.cihazlar })
+        data: kfPackFormPayload(entry.data, entry.notes, { status: entry.status, photos: entry.photos, sure: entry.sure, cihazlar: entry.cihazlar, akim3: entry.akim3 })
       }, 'id');
       kfMarkSynced(entry.id);
       return true;
@@ -4342,6 +4588,7 @@
         photos: unpacked.photos,
         sure: unpacked.sure,
         cihazlar: unpacked.cihazlar,
+        ...(unpacked.akim3 ? { akim3: true } : {}),
         synced: true
       };
       const loc = merged[r.id];
@@ -4397,11 +4644,11 @@
     }
   }
 
-  function kfToast(msg) {
+  function kfToast(msg, ms) {
     const t = document.getElementById('kf-toast-global') || document.getElementById('kf-toast');
     if (!t) return;
     t.textContent = msg; t.style.opacity = '1';
-    clearTimeout(t._t); t._t = setTimeout(() => t.style.opacity = '0', 2200);
+    clearTimeout(t._t); t._t = setTimeout(() => t.style.opacity = '0', ms || 2200);
   }
 
   function kfModalClose() {
@@ -4554,7 +4801,8 @@
       status: window.kfStatus || 'taslak',
       photos: JSON.parse(JSON.stringify(window.kfPhotos || [])),
       sure: JSON.parse(JSON.stringify(window.kfTiming || {})),
-      cihazlar: kxCihazSnapshot(window.kfDevices, now)
+      cihazlar: kxCihazSnapshot(window.kfDevices, now),
+      ...(window.kfAkim3 ? { akim3: true } : {})
     };
     if (idx >= 0) { entry.savedAt = forms[idx].savedAt || now; forms[idx] = entry; } else forms.push(entry);
     kfSvForms(forms);
@@ -4620,7 +4868,7 @@
     } else {
       const groups = {};
       if (typeof KH_MODELS !== 'undefined') {
-        KH_MODELS.forEach(m => { groups[m.id] = { label: m.label, forms: [] }; });
+        KH_MODELS.forEach(m => { groups[m.id] = { label: khModelAd(m), forms: [] }; });
       }
       if (typeof PH_PROJECTS !== 'undefined') {
         PH_PROJECTS.forEach(p => { groups['proje:' + p.id] = { label: 'Proje: ' + p.label, forms: [] }; });
@@ -4685,6 +4933,7 @@
     window.kfStatus = kfFormGetStatus(f);
     window.kfTiming = Object.assign({ start: null, end: null }, kfFormGetSure(f));
     window.kfDevices = kfFormGetCihazlar(f).map(c => c.id);
+    window.kfAkim3 = kfFormGetAkim3(f); // eski form: akım maddeleri eskisi gibi tek kutu
     setTimeout(kxTekrarYenile, 0);
     if (f.modelId && String(f.modelId).startsWith('proje:')) {
       const pid = f.modelId.slice(6);
@@ -4894,6 +5143,7 @@
             window.kfStatus = kfFormGetStatus(updated);
             window.kfTiming = Object.assign({ start: null, end: null }, kfFormGetSure(updated));
             window.kfDevices = kfFormGetCihazlar(updated).map(c => c.id);
+            window.kfAkim3 = kfFormGetAkim3(updated);
             window.kfCurrentSaveName = updated.name;
             const tbody = document.getElementById('kf-tbody');
             if (tbody && typeof window.kfBuildRows === 'function') tbody.innerHTML = window.kfBuildRows();
@@ -5028,8 +5278,13 @@
 
   async function rpRenderPage() {
     const pc = document.getElementById('page-content'); if (!pc) return;
-    const mOpts = (typeof KH_MODELS !== 'undefined' ? KH_MODELS : []).map(m =>
-      `<option value="${m.id}"${window._rpFilters.modelId===m.id?' selected':''}>${m.label}</option>`).join('');
+    // Yalnızca formu olan modeller (ve seçili olan), seri başlıkları altında
+    const _rpVar = new Set(kfGetForms().map(f => f.modelId).filter(Boolean));
+    const mOpts = KH_SERILER.map(se => {
+      const ms = KH_MODELS.filter(m => m.series === se && (_rpVar.has(m.id) || window._rpFilters.modelId === m.id));
+      return ms.length ? `<optgroup label="${se}">` + ms.map(m =>
+        `<option value="${m.id}"${window._rpFilters.modelId===m.id?' selected':''}>${khModelAd(m)}</option>`).join('') + '</optgroup>' : '';
+    }).join('');
     pc.innerHTML = `
       <style>
         .rp-wrap{display:flex;flex-direction:column;gap:14px;max-width:1400px;}
@@ -7589,9 +7844,9 @@
           adimlar: [
             "Kadranı <b>A~</b> konumuna alın. Makineyi normal çalışma durumunda çalıştırın (pompa suyla, redüktör yükte).",
             "Pensi motor kablosundaki <b>tek bir faz iletkenine</b> kapatın; iletken çenenin ortasında olsun.",
-            "Değeri okuyun, sonra aynı ölçümü diğer iki faz için tekrarlayın; en yüksek değeri esas alın.",
-            "Değeri formdaki ilgili motor akımı maddesine (ör. <b>K3013 Pompa 1</b>) yazın; MKŞ üzerindeki ayarı da ilgili MKŞ maddesine yazın.",
-            "Makinenin toplam akımı için ana besleme kablosunda her fazı ölçüp en yüksek değeri <b>K3062</b>'ye yazın."
+            "Değeri okuyun, sonra aynı ölçümü diğer iki faz için tekrarlayın.",
+            "Üç değeri formdaki ilgili motor akımı maddesinin (ör. <b>K3013 Pompa 1</b>) <b>L1, L2, L3</b> kutularına yazın; tek fazlı motorda <b>1P</b>'ye basıp tek değer girin. MKŞ üzerindeki ayarı da ilgili MKŞ maddesine yazın.",
+            "Makinenin toplam akımı için ana besleme kablosunda her fazı ölçüp <b>K3062</b>'nin L1, L2, L3 kutularına yazın."
           ],
           dikkat: [
             "Pensi çok damarlı kablonun tamamına kapatırsanız fazların akımları birbirini götürür ve 0'a yakın okunur.",
@@ -7620,7 +7875,7 @@
             "Tankta su olduğundan emin olun (kuru çalışan rezistans yanar). Isıtıcıyı çalıştırın.",
             "Kadranı <b>A~</b>'ya alın ve pensi ısıtıcı kontaktörünün çıkışındaki <b>tek bir faz iletkenine</b> kapatın.",
             "Üç fazı sırayla ölçün; değerleri hesaplanan akımla karşılaştırın.",
-            "En yüksek değeri formdaki ilgili <b>ISITICI</b> akım maddesine yazın."
+            "Değerleri formdaki ilgili <b>ISITICI</b> akım maddesinin <b>L1, L2, L3</b> kutularına yazın; tek fazlı elemanda <b>1P</b>'ye basıp tek değer girin."
           ],
           dikkat: [
             "Isıtıcı devresi çalışırken pano içinde sıcak ve gerilimli bölgeler vardır; yalnızca pens çenesini kabloya yaklaştırın.",
@@ -9398,7 +9653,8 @@
       if (s.tur === 'hayir') return { text: 'HAYIR', bold: true, color: '#ffffff', fillColor: K.kirmizi, alignment: 'center', fontSize: 7.5 };
       if (s.tur === 'kd') return { text: 'KD', bold: true, color: K.ikincil, fillColor: K.kdZ, alignment: 'center', fontSize: 7.5 };
       if (s.tur === 'bos') return { text: 'BOŞ', bold: true, color: K.bosY, fillColor: K.bosZ, alignment: 'center', fontSize: 7.5 };
-      return { text: m, bold: true, color: K.metin, alignment: 'center', fontSize: 7.5 };
+      // 3 faz akım "4.2 / 4.3 / 4.1": 58 pt sütuna tek satır sığsın diye biraz küçük
+      return { text: m, bold: true, color: K.metin, alignment: 'center', fontSize: /^\S+ \/ \S+ \/ \S+$/.test(m) ? 6.5 : 7.5 };
     };
     const izgara = {
       hLineWidth: (i) => i < 2 ? 0 : 0.4, vLineWidth: () => 0, hLineColor: () => K.cizgi,
@@ -10616,29 +10872,46 @@
   function msCiz() {
     const el = document.getElementById('ms-alan');
     if (!el) return;
-    const s = _ms.sec;
-    const seriler = [...new Set(KH_MODELS.map(m => m.series))];
+    const s = _ms.sec, esc = kfHEsc;
+    const aktif = khAktifModeller();
+    const secEski = KH_MODELS.filter(m => m.eski && s.has(m.id)).length;
+    const kisa = m => m.label.split(' ').slice(1).join(' ') || m.label;
+    const chip = (m, ad) => `<button type="button" class="ms-chip${s.has(m.id) ? ' on' : ''}${m.id === _ms.zorunlu ? ' zorunlu' : ''}${m.eski ? ' eski' : ''}" onclick="msTik('${m.id}')" title="${esc(khModelAd(m))}">${esc(ad)}</button>`;
     let h = '<div class="ms-quick">';
-    if (_ms.gibi) h += `<button type="button" class="ms-q" onclick="msGibi()" title="${kfHEsc(_ms.gibi.ac)}">↺ ${kfHEsc(_ms.gibi.kod)} ile aynı</button>`;
+    if (_ms.gibi) h += `<button type="button" class="ms-q" onclick="msGibi()" title="${esc(_ms.gibi.ac)}">↺ ${esc(_ms.gibi.kod)} ile aynı</button>`;
     h += '<button type="button" class="ms-q" onclick="msHepsi(true)">Tümü</button><button type="button" class="ms-q" onclick="msHepsi(false)">Hiçbiri</button>';
-    h += `<span class="ms-say">${s.size} / ${KH_MODELS.length} model</span></div>`;
-    seriler.forEach(se => {
-      const ms = KH_MODELS.filter(m => m.series === se);
+    h += `<span class="ms-say">${aktif.filter(m => s.has(m.id)).length} / ${aktif.length} model${secEski ? ' + ' + secEski + ' eski' : ''}</span></div>`;
+    KH_SERILER.forEach(se => {
+      const ms = aktif.filter(m => m.series === se);
       const n = ms.filter(m => s.has(m.id)).length;
-      h += `<div class="ms-row"><button type="button" class="ms-seri${n === ms.length ? ' on' : n ? ' yarim' : ''}" onclick="msSeri('${se}')" title="${se} serisinin tümü">${se}</button><div class="ms-chips">`
-        + ms.map(m => `<button type="button" class="ms-chip${s.has(m.id) ? ' on' : ''}${m.id === _ms.zorunlu ? ' zorunlu' : ''}" onclick="msTik('${m.id}')" title="${kfHEsc(m.label)}">${kfHEsc(m.label.split(' ').slice(1).join(' ') || m.label)}</button>`).join('')
-        + '</div></div>';
+      const gruplu = ms.filter(m => m.grup);
+      // Eski modeller yalnızca seçiliyse görünür — gizli kalan bir seçim olmasın
+      const eski = KH_MODELS.filter(m => m.series === se && m.eski && (s.has(m.id) || m.id === _ms.zorunlu));
+      h += `<div class="ms-row"><button type="button" class="ms-seri${n === ms.length ? ' on' : n ? ' yarim' : ''}" onclick="msSeri('${se}')" title="${se} serisinin tümü">${se}</button><div class="ms-chips">`;
+      h += ms.filter(m => !m.grup).map(m => chip(m, kisa(m))).join('');
+      [...new Set(gruplu.map(m => m.grup))].forEach(g => {
+        const gm = gruplu.filter(m => m.grup === g), gn = gm.filter(m => s.has(m.id)).length;
+        h += `<div class="ms-grp"><button type="button" class="ms-gb${gn === gm.length ? ' on' : gn ? ' yarim' : ''}" onclick="msGrup('${se}','${g}')" title="${esc(se + ' ' + g)}: hepsi">${esc(g)}</button>`
+          + gm.map(m => chip(m, m.boy)).join('') + '</div>';
+      });
+      h += eski.map(m => chip(m, kisa(m) + ' (eski)')).join('');
+      h += '</div></div>';
     });
     el.innerHTML = h;
   }
   function msTik(mid) { _ms.sec.has(mid) ? _ms.sec.delete(mid) : _ms.sec.add(mid); msCiz(); }
-  function msSeri(se) {
-    const ids = KH_MODELS.filter(m => m.series === se).map(m => m.id);
+  function msTopluTik(ids) {
     const hepsi = ids.every(id => _ms.sec.has(id));
     ids.forEach(id => hepsi ? _ms.sec.delete(id) : _ms.sec.add(id));
     msCiz();
   }
-  function msHepsi(on) { _ms.sec = new Set(on ? KH_MODELS.map(m => m.id) : []); msCiz(); }
+  function msSeri(se) { msTopluTik(khAktifModeller().filter(m => m.series === se).map(m => m.id)); }
+  function msGrup(se, g) { msTopluTik(khAktifModeller().filter(m => m.series === se && m.grup === g).map(m => m.id)); }
+  function msHepsi(on) {
+    _ms.sec = new Set(on ? khAktifModeller().map(m => m.id) : []);
+    if (on && _ms.zorunlu) _ms.sec.add(_ms.zorunlu);
+    msCiz();
+  }
   function msGibi() { if (_ms.gibi) { _ms.sec = new Set(_ms.gibi.mids); if (_ms.zorunlu) _ms.sec.add(_ms.zorunlu); msCiz(); } }
 
   // ── Yeni Madde paneli ──
@@ -10715,7 +10988,7 @@
     // Varsayılan modeller: gruptaki ataması olan son madde ile aynı (formdan geliyorsa o model mutlaka seçili)
     let ri = -1;
     if (!yeni) ymDoluSatirlar().forEach(i => { if (KH.paramData[i][5] === g && khSatirModelleri(i).length) ri = i; });
-    _ms = { sec: new Set(ri >= 0 ? khSatirModelleri(ri) : (_ym.kaynak === 'form' ? [] : KH_MODELS.map(m => m.id))), gibi: null, zorunlu: '' };
+    _ms = { sec: new Set(ri >= 0 ? khSatirModelleri(ri) : (_ym.kaynak === 'form' ? [] : khAktifModeller().map(m => m.id))), gibi: null, zorunlu: '' };
     if (ri >= 0) _ms.gibi = { kod: KH.paramData[ri][0], ac: KH.paramData[ri][4], mids: khSatirModelleri(ri) };
     if (_ym.kaynak === 'form' && window.kfCurrentModel) { _ms.zorunlu = window.kfCurrentModel; _ms.sec.add(window.kfCurrentModel); }
     msCiz();
@@ -10822,6 +11095,135 @@
       }, 50);
     }
     kfToast(ok ? '✓ Havuza kaydedildi ve forma eklendi' : '⚠️ Havuza kaydedilemedi — Kalite Havuzu sayfasında Kaydet\'e basın');
+  }
+
+  // ── Atama kopyala: bir modelin madde atamalarını başka modellere (Kaydet ile veritabanına yazılır) ──
+  // Yeni KBN modelleri boş başlar. "Eski KBN'den doldur" her boş modeli aynı bölmeli (1B/2B),
+  // boyu en yakın eski modelden doldurur (1350/1500 → 1650). Eski modellerin atamaları değişmez.
+  function khEskiKaynak(m) {
+    if (!m || !m.grup) return null;
+    const bolme = m.grup.split(' ')[0];
+    const adaylar = KH_MODELS.filter(x => x.eski && x.series === m.series && x.label.split(' ')[1] === bolme)
+      .map(x => ({ x, b: +x.label.split(' ').pop() }));
+    if (!adaylar.length) return null;
+    const boy = +m.boy;
+    adaylar.sort((p, q) => Math.abs(p.b - boy) - Math.abs(q.b - boy) || q.b - p.b);
+    return adaylar[0].x;
+  }
+  function khAtamaKopyalaYap(kaynak, hedefler, ayni) {
+    const src = KH.assignments[kaynak] || {};
+    let eklenen = 0, kaldirilan = 0;
+    hedefler.forEach(mid => {
+      for (let ri = 0; ri < KH.TOTAL_ROWS; ri++) {
+        if (!KH.paramData[ri] || !KH.paramData[ri][0]) continue;
+        const v = src[ri] || '', once = khMVal(mid, ri);
+        if (v && !once) { khMValSet(mid, ri, v); eklenen++; }
+        else if (!v && once && ayni) { khMValSet(mid, ri, ''); kaldirilan++; }
+      }
+    });
+    return { eklenen, kaldirilan };
+  }
+  let _akBos = [];
+  function khAtamaKopyala() {
+    if (!khCanEdit() || currentPage !== 'kalite-havuzu') return;
+    if (KH.editCell) khCE();
+    const esc = kfHEsc;
+    _akBos = khAktifModeller().filter(m => { const k = khEskiKaynak(m); return k && !khModelSayisi(m.id) && khModelSayisi(k.id); });
+    _ms = { sec: new Set(), gibi: null, zorunlu: '' };
+    const kaynakOpts = KH_SERILER.map(se => `<optgroup label="${se}">` + KH_MODELS.filter(m => m.series === se)
+      .map(m => `<option value="${m.id}">${esc(khModelAd(m))} — ${khModelSayisi(m.id)} madde</option>`).join('') + '</optgroup>').join('');
+    kxModal(`
+      <div class="kxm-t">⧉ Atama kopyala</div>
+      <div class="kxm-s">Bir modelin madde atamalarını seçtiğiniz modellere kopyalar. Değişiklik havuzda <b>Kaydet</b>'e basınca veritabanına yazılır.</div>
+      ${_akBos.length ? `<div class="ak-hizli">
+        <div><b>${_akBos.length} yeni model boş.</b> Her biri aynı bölmeli, boyu en yakın eski modelden doldurulsun mu? Sonra E / P farklarını havuzda düzeltebilirsiniz.</div>
+        <div class="ak-liste">${_akBos.map(m => `<span>${esc(m.label)} ← ${esc(khEskiKaynak(m).label)}</span>`).join('')}</div>
+        <button type="button" class="kxm-ok" onclick="khAtamaEskidenDoldur()">Boş ${_akBos.length} modeli doldur</button>
+      </div>` : ''}
+      <label class="ak-et" for="ak-kaynak">Kaynak model</label>
+      <select id="ak-kaynak" class="ak-sel">${kaynakOpts}</select>
+      <div class="ak-et">Hedef modeller</div>
+      <div id="ms-alan" class="ms-alan"></div>
+      <div class="ak-mod">
+        <label><input type="radio" name="ak-mod" value="ekle" checked> <span><b>Ekle</b> — hedefteki mevcut atamalar kalır</span></label>
+        <label><input type="radio" name="ak-mod" value="ayni"> <span><b>Aynısı yap</b> — hedefte kaynakta olmayan atamalar kaldırılır</span></label>
+      </div>
+      <div class="kxm-btns">
+        <button type="button" class="kxm-cancel" onclick="kxModalClose()">Kapat</button>
+        <button type="button" class="kxm-ok" onclick="khAtamaKopyalaUygula()">Kopyala</button>
+      </div>`);
+    document.querySelector('#kx-modal .kxm-box')?.classList.add('ym-box');
+    msCiz();
+  }
+  function khAtamaKopyalaUygula() {
+    const kaynak = document.getElementById('ak-kaynak')?.value;
+    const ayni = document.querySelector('input[name="ak-mod"]:checked')?.value === 'ayni';
+    const hedef = [..._ms.sec].filter(id => id !== kaynak);
+    if (!kaynak || !hedef.length) { khToast('Kaynaktan farklı en az bir hedef model seçin', 2500); return; }
+    const kaynakAd = khModelAd(KH_MODELS.find(m => m.id === kaynak));
+    if (ayni && !window.confirm(hedef.length + ' hedef modelde, ' + kaynakAd + ' modelinde olmayan atamalar kaldırılacak.\n\nDevam edilsin mi?')) return;
+    const n = khAtamaKopyalaYap(kaynak, hedef, ayni);
+    kxModalClose();
+    khVSR();
+    khToast(n.eklenen + ' atama eklendi' + (n.kaldirilan ? ', ' + n.kaldirilan + ' kaldırıldı' : '') + ' — Kaydet ile veritabanına yazın', 4500);
+  }
+  function khAtamaEskidenDoldur() {
+    let n = 0;
+    _akBos.forEach(m => { n += khAtamaKopyalaYap(khEskiKaynak(m).id, [m.id], false).eklenen; });
+    const adet = _akBos.length;
+    _akBos = [];
+    kxModalClose();
+    khVSR();
+    khToast(adet + ' model dolduruldu (' + n + ' atama) — kontrol edip Kaydet ile veritabanına yazın', 5000);
+  }
+
+  // ── Yeni KBN modelleri: eski modellerin maddeleriyle BİR KEZ doldurulur (v32) ──
+  // Kullanıcı istedi (2026-12-03): eski KBN 1650 → yeni 1350, 1500 ve 1650; 1850 → 1850; 2050 → 2050
+  // (1B → 1B, 2B → 2B; E ve P aynı listeyi alır, farkları kullanıcı havuzda düzeltir). Eski modellerin
+  // atamalarına dokunulmaz. Düzenleyicinin ilk açılışında, sunucudan taze yüklenen havuzla çalışır.
+  // Yalnızca eksik atamalar eklenir; yarıda kalırsa sonraki açılışta tamamlanır. Bitince kx_ayarlar
+  // 'kbn_gecis' yazılır ve bir daha çalışmaz — kullanıcının sonradan yaptığı düzeltmeler geri alınmaz.
+  const KX_KBN_GECIS = 'kbn_gecis';
+  let _kbnGecisDeneme = 0;
+  async function kxKbnGecis() {
+    try {
+      if (!isEditor() || !navigator.onLine || KH._offline || !KH._ready) return;
+      if (localStorage.getItem('kx_' + KX_KBN_GECIS)) return;
+      // Oturum anahtarı yenileniyorsa biraz sonra tekrar dene (yazma için geçerli anahtar gerekir)
+      let s = null;
+      try { s = JSON.parse(localStorage.getItem('kx_editor_session') || 'null'); } catch (e) {}
+      if (!SB_TOKEN || !s || !(s.expires_at > Date.now() / 1000 + 120)) {
+        if (++_kbnGecisDeneme <= 3) setTimeout(kxKbnGecis, 30000);
+        return;
+      }
+      if (KH._dirty || _khSyncing || KH.editCell) { if (++_kbnGecisDeneme <= 3) setTimeout(kxKbnGecis, 30000); return; }
+      const yapildi = await sbGet('kx_ayarlar', 'select=anahtar&anahtar=eq.' + KX_KBN_GECIS);
+      if (yapildi.length) { localStorage.setItem('kx_' + KX_KBN_GECIS, '1'); return; }
+      if (KH._dirty || _khSyncing) return;
+      let eklenen = 0, model = 0;
+      KH_MODELS.filter(m => m.grup && !m.eski).forEach(m => {
+        const kaynak = khEskiKaynak(m);
+        if (!kaynak) return;
+        const src = KH.assignments[kaynak.id] || {}, dst = KH.assignments[m.id] || (KH.assignments[m.id] = {});
+        let n = 0;
+        for (const ri in src) {
+          if (src[ri] && KH.paramData[ri] && KH.paramData[ri][0] && !dst[ri]) { dst[ri] = src[ri]; n++; }
+        }
+        if (n) { eklenen += n; model++; }
+      });
+      if (eklenen) {
+        KH._dirty = true;
+        if (!await khSyncToSupabase()) return; // hata: sonraki açılışta eksikler tamamlanır
+      }
+      await sbUpsert('kx_ayarlar', { anahtar: KX_KBN_GECIS, deger: { tarih: new Date().toISOString(), model, atama: eklenen }, updated_at: new Date().toISOString() }, 'anahtar');
+      localStorage.setItem('kx_' + KX_KBN_GECIS, '1');
+      if (!eklenen) return;
+      if (currentPage === 'kalite-havuzu') await khRenderPage();
+      else if (KH_MODELS.some(m => m.id === currentPage)) renderPage();
+      kfToast(`✓ ${model} yeni KBN modeli eski modellerin maddeleriyle dolduruldu. Farkları Kalite Havuzu'nda düzeltebilirsiniz.`, 8000);
+    } catch (e) {
+      console.warn('[KaliteX] KBN geçişi:', e.message || e);
+    }
   }
 
   // ── Toplu model atama (havuzda seçili satırlar) ──
@@ -10963,7 +11365,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v31'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v32'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
