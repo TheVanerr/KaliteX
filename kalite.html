@@ -534,6 +534,8 @@
     { id: 'pyt-750',       label: 'PYT 750',       series: 'PYT' },
     { id: 'pyt-800',       label: 'PYT 800',       series: 'PYT' },
     { id: 'mst-pro-02',    label: 'MST PRO 02',    series: 'MST' },
+    // v33: maddeleri düzenleyicinin ilk açılışında bir kez atanır (KX_ATAMA_GECISLERI 'mst_eco_02')
+    { id: 'mst-eco-02',    label: 'MST ECO 02',    series: 'MST' },
     { id: 'mts-lvb-60',    label: 'MTS LVB 60',    series: 'MST' },
     { id: 'mst-lvb-100',   label: 'MST LVB 100',   series: 'MST' },
     { id: 'ult-m40',       label: 'ULT M40',       series: 'ULT' },
@@ -829,7 +831,7 @@
       await khLoadFromSupabase(ilk ? null : () => !KH._dirty && !PH._dirty && !KH.editCell);
       khSyncStatus('ok');
       console.log('[KaliteX] Supabase\'den yüklendi ✓');
-      setTimeout(kxKbnGecis, 1500); // v32: yeni KBN modellerini bir kez doldur (yalnızca düzenleyici)
+      setTimeout(kxAtamaGecis, 1500); // yeni modellerin maddelerini bir kez ata (yalnızca düzenleyici)
     } catch(e) {
       KH._ready = false;
       // Bağlantı var görünüyor ama sunucuya ulaşılamıyor (zayıf Wi-Fi vb.) → önbellek
@@ -1239,7 +1241,7 @@
     'KBN2B1650':'kbn-2b-1650','KBN2B1850':'kbn-2b-1850','KBN2B2050':'kbn-2b-2050',
     'ULT40':'ult-m40','ULT60':'ult-m60','ULT80':'ult-m80','ULT100':'ult-m100','ULT140':'ult-m140',
     'PYT40':'pyt-40','PYT90':'pyt-90','PYT750':'pyt-750','PYT800':'pyt-800',
-    'MSTPRO02':'mst-pro-02','LVB60':'mts-lvb-60','LVB100':'mst-lvb-100',
+    'MSTPRO02':'mst-pro-02','MSTECO02':'mst-eco-02','LVB60':'mts-lvb-60','LVB100':'mst-lvb-100',
     'RTS2B':'rts-346-2b','RTS4B':'rts-346-4b','ULT400':'ult-m400-1b-l',
     'KNV303000':'knv-30-3000-2b','KNV604250':'knv-60-4250-1b','KNV606000':'knv-60-6000-2b',
   };
@@ -11177,52 +11179,66 @@
     khToast(adet + ' model dolduruldu (' + n + ' atama) — kontrol edip Kaydet ile veritabanına yazın', 5000);
   }
 
-  // ── Yeni KBN modelleri: eski modellerin maddeleriyle BİR KEZ doldurulur (v32) ──
-  // Kullanıcı istedi (2026-12-03): eski KBN 1650 → yeni 1350, 1500 ve 1650; 1850 → 1850; 2050 → 2050
-  // (1B → 1B, 2B → 2B; E ve P aynı listeyi alır, farkları kullanıcı havuzda düzeltir). Eski modellerin
-  // atamalarına dokunulmaz. Düzenleyicinin ilk açılışında, sunucudan taze yüklenen havuzla çalışır.
-  // Yalnızca eksik atamalar eklenir; yarıda kalırsa sonraki açılışta tamamlanır. Bitince kx_ayarlar
-  // 'kbn_gecis' yazılır ve bir daha çalışmaz — kullanıcının sonradan yaptığı düzeltmeler geri alınmaz.
-  const KX_KBN_GECIS = 'kbn_gecis';
-  let _kbnGecisDeneme = 0;
-  async function kxKbnGecis() {
+  // ── Yeni modellerin maddeleri: BİR KEZ, kendiliğinden atanır ──
+  // Düzenleyicinin ilk açılışında, sunucudan taze yüklenen havuzla çalışır. Yalnızca eksik atamalar eklenir,
+  // başka modellerin atamalarına dokunulmaz; yarıda kalırsa sonraki açılışta tamamlanır. Bitince kx_ayarlar'a
+  // geçişin anahtarı yazılır ve bir daha çalışmaz — kullanıcının sonradan yaptığı düzeltmeler geri alınmaz.
+  // Yeni model için listeye yeni kayıt eklenir (anahtar bir kez kullanılır, sonradan değiştirilmez).
+  //   hedefler(): [{ id: yeni model, kaynak: maddeleri kopyalanacak model, kodlar: ayrıca atanacak madde kodları }]
+  const KX_ATAMA_GECISLERI = [
+    // v32 (2026-12-03), kullanıcı istedi: eski KBN 1650 → yeni 1350, 1500 ve 1650; 1850 → 1850; 2050 → 2050
+    // (1B → 1B, 2B → 2B; E ve P aynı listeyi alır, farkları kullanıcı havuzda düzeltir).
+    { anahtar: 'kbn_gecis',
+      hedefler: () => KH_MODELS.filter(m => m.grup && !m.eski).map(m => ({ id: m.id, kaynak: khEskiKaynak(m)?.id })),
+      mesaj: model => `✓ ${model} yeni KBN modeli eski modellerin maddeleriyle dolduruldu. Farkları Kalite Havuzu'nda düzeltebilirsiniz.` },
+    // v33 (2026-12-03), kullanıcı istedi: MST ECO 02 = MST PRO 02'nin maddeleri + LYM'deki amortisör (K1021,
+    // K1022) ve gerdirme (K1023) maddeleri. Kulp havuzda yok; kullanıcı Yeni Madde ile kendisi ekleyecek.
+    { anahtar: 'mst_eco_02',
+      hedefler: () => [{ id: 'mst-eco-02', kaynak: 'mst-pro-02', kodlar: ['K1021', 'K1022', 'K1023'] }],
+      mesaj: (model, atama) => `✓ MST ECO 02'ye ${atama} madde atandı: MST PRO 02'nin maddeleri, amortisör ve gerdirme. Farkları Kalite Havuzu'nda düzeltebilirsiniz.` },
+  ];
+  let _atamaGecisDeneme = 0;
+  async function kxAtamaGecis() {
     try {
       if (!isEditor() || !navigator.onLine || KH._offline || !KH._ready) return;
-      if (localStorage.getItem('kx_' + KX_KBN_GECIS)) return;
-      // Oturum anahtarı yenileniyorsa biraz sonra tekrar dene (yazma için geçerli anahtar gerekir)
+      const bekleyen = KX_ATAMA_GECISLERI.filter(g => !localStorage.getItem('kx_' + g.anahtar));
+      if (!bekleyen.length) return;
+      // Oturum anahtarı yenileniyorsa ya da havuzda yarım iş varsa biraz sonra tekrar dene
+      const tekrar = () => { if (++_atamaGecisDeneme <= 3) setTimeout(kxAtamaGecis, 30000); };
       let s = null;
       try { s = JSON.parse(localStorage.getItem('kx_editor_session') || 'null'); } catch (e) {}
-      if (!SB_TOKEN || !s || !(s.expires_at > Date.now() / 1000 + 120)) {
-        if (++_kbnGecisDeneme <= 3) setTimeout(kxKbnGecis, 30000);
-        return;
-      }
-      if (KH._dirty || _khSyncing || KH.editCell) { if (++_kbnGecisDeneme <= 3) setTimeout(kxKbnGecis, 30000); return; }
-      const yapildi = await sbGet('kx_ayarlar', 'select=anahtar&anahtar=eq.' + KX_KBN_GECIS);
-      if (yapildi.length) { localStorage.setItem('kx_' + KX_KBN_GECIS, '1'); return; }
-      if (KH._dirty || _khSyncing) return;
-      let eklenen = 0, model = 0;
-      KH_MODELS.filter(m => m.grup && !m.eski).forEach(m => {
-        const kaynak = khEskiKaynak(m);
-        if (!kaynak) return;
-        const src = KH.assignments[kaynak.id] || {}, dst = KH.assignments[m.id] || (KH.assignments[m.id] = {});
-        let n = 0;
-        for (const ri in src) {
-          if (src[ri] && KH.paramData[ri] && KH.paramData[ri][0] && !dst[ri]) { dst[ri] = src[ri]; n++; }
+      if (!SB_TOKEN || !s || !(s.expires_at > Date.now() / 1000 + 120)) { tekrar(); return; }
+      if (KH._dirty || _khSyncing || KH.editCell) { tekrar(); return; }
+      const yapildi = new Set((await sbGet('kx_ayarlar', 'select=anahtar&anahtar=in.(' + bekleyen.map(g => g.anahtar).join(',') + ')')).map(r => r.anahtar));
+      for (const g of bekleyen) {
+        if (yapildi.has(g.anahtar)) { localStorage.setItem('kx_' + g.anahtar, '1'); continue; }
+        if (KH._dirty || _khSyncing || KH.editCell) return;
+        const kodSatir = new Map();
+        KH.paramData.forEach((r, ri) => { if (r && r[0]) kodSatir.set(String(r[0]).trim(), ri); });
+        let eklenen = 0, model = 0;
+        g.hedefler().forEach(h => {
+          if (!KH_MODELS.some(m => m.id === h.id)) return;
+          const src = (h.kaynak && KH.assignments[h.kaynak]) || {}, dst = KH.assignments[h.id] || (KH.assignments[h.id] = {});
+          let n = 0;
+          for (const ri in src) {
+            if (src[ri] && KH.paramData[ri] && KH.paramData[ri][0] && !dst[ri]) { dst[ri] = src[ri]; n++; }
+          }
+          (h.kodlar || []).forEach(kod => { const ri = kodSatir.get(kod); if (ri != null && !dst[ri]) { dst[ri] = 'X'; n++; } });
+          if (n) { eklenen += n; model++; }
+        });
+        if (eklenen) {
+          KH._dirty = true;
+          if (!await khSyncToSupabase()) return; // hata: sonraki açılışta eksikler tamamlanır
         }
-        if (n) { eklenen += n; model++; }
-      });
-      if (eklenen) {
-        KH._dirty = true;
-        if (!await khSyncToSupabase()) return; // hata: sonraki açılışta eksikler tamamlanır
+        await sbUpsert('kx_ayarlar', { anahtar: g.anahtar, deger: { tarih: new Date().toISOString(), model, atama: eklenen }, updated_at: new Date().toISOString() }, 'anahtar');
+        localStorage.setItem('kx_' + g.anahtar, '1');
+        if (!eklenen) continue;
+        if (currentPage === 'kalite-havuzu') await khRenderPage();
+        else if (KH_MODELS.some(m => m.id === currentPage)) renderPage();
+        kfToast(g.mesaj(model, eklenen), 8000);
       }
-      await sbUpsert('kx_ayarlar', { anahtar: KX_KBN_GECIS, deger: { tarih: new Date().toISOString(), model, atama: eklenen }, updated_at: new Date().toISOString() }, 'anahtar');
-      localStorage.setItem('kx_' + KX_KBN_GECIS, '1');
-      if (!eklenen) return;
-      if (currentPage === 'kalite-havuzu') await khRenderPage();
-      else if (KH_MODELS.some(m => m.id === currentPage)) renderPage();
-      kfToast(`✓ ${model} yeni KBN modeli eski modellerin maddeleriyle dolduruldu. Farkları Kalite Havuzu'nda düzeltebilirsiniz.`, 8000);
     } catch (e) {
-      console.warn('[KaliteX] KBN geçişi:', e.message || e);
+      console.warn('[KaliteX] Atama geçişi:', e.message || e);
     }
   }
 
@@ -11365,7 +11381,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v32'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v33'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
