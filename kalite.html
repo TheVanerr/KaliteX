@@ -384,7 +384,7 @@
     <div class="kfnm-box">
       <div class="kfnm-body">
         <div class="kfnm-head">
-          <div class="kfnm-title">📝 Form Notu ve Cihazlar</div>
+          <div class="kfnm-title">📝 Form Notu</div>
           <div id="kfnm-status" class="kfnm-status"></div>
         </div>
         <div class="kfnm-cols">
@@ -406,11 +406,6 @@
               <button type="button" class="kfnm-add-btn kfnm-add-btn-b" data-kfnm-add="r">+ Ekle</button>
             </div>
           </div>
-        </div>
-        <div class="kfnm-dev-wrap">
-          <div class="kfnm-lbl">🧰 Kullanılan test cihazları</div>
-          <div class="kfnm-dev-s">Kalite belgesine seri no ve kalibrasyon durumuyla yazılır. Son seçim yeni formlara otomatik gelir.</div>
-          <div id="kfnm-dev-list" class="kfnm-dev-list"></div>
         </div>
       </div>
       <div class="kfnm-btns">
@@ -453,7 +448,7 @@
     'proje-havuzu': { title: 'Proje Havuzu', desc: 'Projelere parametre atamalarını yönetin.' },
     'rapor': { title: 'Rapor', desc: 'Kalite kontrol raporlarını görüntüleyin ve indirin.' },
     'test-cihazlari': { title: 'Test Cihazları', desc: 'Kalite kontrol testlerinde kullanılan cihazlar ve test yöntemleri.' },
-    'ayarlar': { title: 'Ayarlar', desc: 'Personel listeleri ve sistem durumu.' },
+    'ayarlar': { title: 'Ayarlar', desc: 'Personel listeleri, hata sorumluluğu ve sistem durumu.' },
     'lym-950': { title: 'LYM 950', desc: 'LYM 950 modeli kalite kontrol parametreleri.' },
     'lym-1150': { title: 'LYM 1150', desc: 'LYM 1150 modeli kalite kontrol parametreleri.' },
     'lym-1350': { title: 'LYM 1350', desc: 'LYM 1350 modeli kalite kontrol parametreleri.' },
@@ -3469,7 +3464,7 @@
     window.kfPhotos = [];
     window.kfStatus = 'taslak';
     window.kfTiming = { start: null, end: null };
-    window.kfDevices = kxSonCihazlar();   // son kullanılan cihazlar varsayılan
+    window.kfDevices = [];                // yeni formda test cihazı kaydı yok (v31)
     window._kfPhotoDeletes = [];
     window._kfShowEmpty = false;
   }
@@ -3750,8 +3745,6 @@
     overlay.style.display = 'flex';
     kfNotesRenderList('a');
     kfNotesRenderList('r');
-    _kfDevSel = [...(window.kfDevices || [])];
-    kfDevRender();
   }
 
   function kfNotesClose() {
@@ -3765,8 +3758,6 @@
     kfNotesFlushInput('a');
     kfNotesFlushInput('r');
     window.kfNotes = { aksilikler: [..._kfnw.aksilikler], revizeler: [..._kfnw.revizeler] };
-    window.kfDevices = [..._kfDevSel];
-    try { localStorage.setItem(KX_SON_CIHAZ, JSON.stringify(window.kfDevices)); } catch (e) {}
     kfNotesClose();
     kfNotesUpdateBadge();
     kfTakeSnapshot?.();
@@ -5245,133 +5236,96 @@
       }).join('');
   }
 
+  // Personel Analizi: her uygunsuzluk maddenin sorumlusuna yazılır (kxFormSorumlu — Ayarlar → Hata sorumluluğu)
   function rpTabPersonel(panel, filtered) {
-    // Kaynakçı ve montajcı bazında hata/geçme istatistiği
-    const kayMap = {}, monMap = {};
-    filtered.forEach(f => {
-      const a = rpAnalyzeForm(f);
-      const lbl = f.modelLabel || '—';
-      const addTo = (map, isim) => {
-        if (!isim) return;
-        if (!map[isim]) map[isim] = { formSayisi: 0, toplamHata: 0, toplamEvet: 0, toplamGraded: 0, makineler: {} };
-        map[isim].formSayisi++;
-        map[isim].toplamHata += a.hata;
-        map[isim].toplamEvet += a.evet;
-        map[isim].toplamGraded += a.graded;
-        if (!map[isim].makineler[f.modelId||'__']) map[isim].makineler[f.modelId||'__'] = { lbl, sayi:0, hata:0 };
-        map[isim].makineler[f.modelId||'__'].sayi++;
-        map[isim].makineler[f.modelId||'__'].hata += a.hata;
-      };
-      addTo(kayMap, a.kaynakci);
-      addTo(monMap, a.montajci);
-    });
-
-    const rpPersonelBlock = (title, color, map, rol) => {
-      const items = Object.entries(map).sort((a, b) => {
-        const ar = a[1].toplamGraded > 0 ? a[1].toplamHata / a[1].toplamGraded : 0;
-        const br = b[1].toplamGraded > 0 ? b[1].toplamHata / b[1].toplamGraded : 0;
-        return br - ar;
-      });
-      if (!items.length) return `<div style="color:#9ca3af;font-size:12px;padding:8px 0;">Veri yok.</div>`;
-      return items.map(([isim, d]) => {
-        const basariOrani = d.toplamGraded > 0 ? Math.round(d.toplamEvet / d.toplamGraded * 100) : null;
-        const hataOrani   = d.toplamGraded > 0 ? Math.round(d.toplamHata / d.toplamGraded * 100) : 0;
-        const bc = basariOrani===null?'#9ca3af':basariOrani>=90?'#16a34a':basariOrani>=70?'#d97706':'#dc2626';
-        const makineler = Object.values(d.makineler).sort((a,b)=>b.hata-a.hata)
-          .map(m=>`<span style="display:inline-block;background:#f3f4f6;border-radius:4px;padding:2px 7px;font-size:10px;margin:2px;font-weight:600;color:#374151;">${m.lbl} (${m.sayi} form${m.hata>0?', '+m.hata+' hata':''})</span>`).join('');
-        const isimEnc = encodeURIComponent(isim);
-        return `<div onclick="rpShowPersonelDetail('${isimEnc}','${rol}')" style="border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:box-shadow .15s;" onmouseenter="this.style.boxShadow='0 2px 12px rgba(0,0,0,0.09)'" onmouseleave="this.style.boxShadow=''">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
-            <div style="font-size:14px;font-weight:800;color:#111827;flex:1;">${isim} <span style="font-size:10px;color:#9ca3af;font-weight:600;">detay için tıkla</span></div>
-            <div style="background:#f9fafb;border-radius:7px;padding:5px 12px;text-align:center;min-width:70px;">
-              <div style="font-size:18px;font-weight:900;color:${bc};">${basariOrani!==null?'%'+basariOrani:'—'}</div>
-              <div style="font-size:9px;color:#6b7280;font-weight:700;text-transform:uppercase;">Başarı</div>
-            </div>
-            <div style="background:#f9fafb;border-radius:7px;padding:5px 12px;text-align:center;min-width:70px;">
-              <div style="font-size:18px;font-weight:900;color:${d.toplamHata>0?'#dc2626':'#16a34a'}">${d.toplamHata}</div>
-              <div style="font-size:9px;color:#6b7280;font-weight:700;text-transform:uppercase;">Hata</div>
-            </div>
-            <div style="background:#f9fafb;border-radius:7px;padding:5px 12px;text-align:center;min-width:70px;">
-              <div style="font-size:18px;font-weight:900;color:#374151;">${d.formSayisi}</div>
-              <div style="font-size:9px;color:#6b7280;font-weight:700;text-transform:uppercase;">Form</div>
-            </div>
+    if (!filtered.length) { panel.innerHTML = '<div class="rp-empty">👥 Bu dönemde form yok.</div>'; return; }
+    const esc = kfHEsc, enc = s => encodeURIComponent(s).replace(/'/g, '%27');
+    const sayi = n => n == null ? '—' : String(n).replace('.', ',');
+    const liste = filtered
+      .map(f => ({ f, g: kxTrGun(f.savedAt || f.updatedAt), s: kxFormSorumlu(f) }))
+      .sort((a, b) => (new Date(a.f.savedAt || a.f.updatedAt) - new Date(b.f.savedAt || b.f.updatedAt)) || String(a.f.id).localeCompare(String(b.f.id)));
+    const kisiler = kxPrKisiler(liste);
+    const kolon = rol => {
+      const R = KX_ROLLER[rol], ekip = _prOzet(liste, rol, null);
+      const kartlar = kisiler.filter(k => k.roller.includes(rol))
+        .map(k => ({ k, o: _prOzet(liste, rol, k.anahtar), h: _prHatalar(liste, rol, k.anahtar, []) }))
+        // en çok uygunsuzluk yazılan üstte: önce ilgilenilmesi gereken kişi
+        .sort((a, b) => (b.o.hataOrt - a.o.hataOrt) || (b.o.makine - a.o.makine) || a.k.ad.localeCompare(b.k.ad, 'tr'));
+      const bas = `<div class="pr-bas" style="--rk:${R.renk};--ra:${R.acik}"><span>${R.ikon} ${R.cogul}</span>${kartlar.length ? `<small>${kartlar.length} kişi · ${ekip.makine} makine · ${ekip.hata} uygunsuzluk</small>` : ''}</div>`;
+      if (!kartlar.length) return bas + `<div class="pr-bos">Bu filtredeki formlarda ${R.ad.toLocaleLowerCase('tr-TR')} adı yazılmamış.</div>`;
+      return bas + kartlar.map(({ k, o, h }) => {
+        const renk = o.hatasizOran == null ? '#9ca3af' : o.hatasizOran >= 80 ? '#006300' : o.hatasizOran >= 50 ? '#b45309' : '#b91c1c';
+        const hataliPay = o.makine ? Math.round(o.hataliMakine / o.makine * 100) : 0;
+        const ek = [o.makine + ' makine'];
+        if (o.enUzunSeri > 1) ek.push('en uzun hatasız seri ' + o.enUzunSeri);
+        if (k.roller.length > 1) ek.push((rol === 'K' ? 'montajcı' : 'kaynakçı') + ' olarak da çalıştı');
+        return `<div class="pr-kart" style="--rk:${R.renk};--ra:${R.acik}" role="button" tabindex="0" onclick="rpShowPersonelDetail('${enc(k.anahtar)}','${rol}')" onkeydown="if(event.key==='Enter')this.click()">
+          <div class="pr-ad">
+            <div><b>${esc(k.ad)}</b><small>${ek.join(' · ')}</small></div>
+            <button type="button" class="pr-pdf" onclick="event.stopPropagation();kxPrSecim(decodeURIComponent('${enc(k.anahtar)}'))" title="Bu kişinin aylık, 3 aylık, 6 aylık ya da yıllık raporu">📄 PDF</button>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-            <div style="height:8px;flex:1;background:#f3f4f6;border-radius:4px;overflow:hidden;">
-              <div style="height:100%;width:${Math.min(hataOrani,100)}%;background:${d.toplamHata>0?'#dc2626':'#16a34a'};border-radius:4px;"></div>
-            </div>
-            <span style="font-size:10px;color:#9ca3af;min-width:48px;">%${hataOrani} hata</span>
+          <div class="pr-say">
+            <div><b style="color:${renk}">${o.hatasizOran == null ? '—' : '%' + sayi(o.hatasizOran)}</b><span>Hatasız makine</span></div>
+            <div><b style="color:${o.hata ? '#b91c1c' : '#006300'}">${o.hata}</b><span>Uygunsuzluk${o.giderilen ? ` · ${o.giderilen} giderildi` : ''}</span></div>
+            <div><b>${sayi(o.hataOrt)}</b><span>Makine başına${ekip.kisi > 1 ? ` · ekip ${sayi(ekip.hataOrt)}` : ''}</span></div>
           </div>
-          <div>${makineler}</div>
+          <div class="pr-bar" title="${o.makine} makinenin ${o.hataliMakine} tanesinde uygunsuzluk"><i style="width:${hataliPay}%"></i></div>
+          ${h.length
+            ? `<div class="pr-ensik">${h.slice(0, 3).map(x => `<div><span class="pr-kod">${esc(x.kod)}</span><span class="pr-mad">${esc(x.aciklama || '—')}</span><b>${x.sayi} makine</b></div>`).join('')}${h.length > 3 ? `<small>+${h.length - 3} madde daha · ayrıntı için dokunun</small>` : ''}</div>`
+            : '<div class="pr-temiz">✓ Yazılan uygunsuzluk yok</div>'}
         </div>`;
       }).join('');
     };
-
+    let bilinmeyen = 0, yazilmayan = 0;
+    liste.forEach(({ s }) => s.hatalar.forEach(h => { if (h.rol === '-') yazilmayan++; else if (!h.kisi) bilinmeyen++; }));
+    const notlar = [
+      bilinmeyen ? `${bilinmeyen} uygunsuzlukta sorumlu personel formda yazılmamış (boş ya da “Bilinmiyor”); bunlar kimseye yazılmadı.` : '',
+      yazilmayan ? `${yazilmayan} uygunsuzluk “kişiye yazılmaz” olarak ayarlanan maddelerde.` : ''
+    ].filter(Boolean);
     panel.innerHTML = `
-      <div class="rp-personel-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
-        <div>
-          <div style="font-size:13px;font-weight:800;color:#dc2626;border-bottom:2px solid #fee2e2;padding-bottom:7px;margin-bottom:12px;">🔥 Kaynakçılar</div>
-          ${rpPersonelBlock('Kaynakçı','#dc2626',kayMap,'kaynakci')}
-        </div>
-        <div>
-          <div style="font-size:13px;font-weight:800;color:#2563eb;border-bottom:2px solid #dbeafe;padding-bottom:7px;margin-bottom:12px;">🔧 Montajcılar</div>
-          ${rpPersonelBlock('Montajcı','#2563eb',monMap,'montajci')}
-        </div>
+      <div class="pr-ust">
+        <div class="pr-ust-m">Her uygunsuzluk maddenin sorumlusuna yazılır: sac, kaynak ve kaynak sızıntısı gibi maddeler kaynakçıya, diğerleri montajcıya. <a href="#" onclick="axSorGit();return false;">Hangi madde kime yazılıyor →</a></div>
+        <button type="button" class="pr-ust-btn" onclick="kxPrSecim('')">📄 Personel raporu (PDF)</button>
       </div>
-      <style>@media(max-width:640px){.rp-personel-grid{grid-template-columns:1fr!important;}}</style>`;
+      <div class="rp-personel-grid"><div>${kolon('K')}</div><div>${kolon('M')}</div></div>
+      ${notlar.length ? `<div class="pr-not">${notlar.map(n => `<div>${n}</div>`).join('')}</div>` : ''}`;
   }
 
-  function rpShowPersonelDetail(isimEnc, rol) {
-    const isim = decodeURIComponent(isimEnc);
-    const filtered = rpApplyFilters(window._rpForms);
-    // Bu kişinin yer aldığı formları bul
-    const forms = filtered.filter(f => {
-      const a = rpAnalyzeForm(f);
-      return rol === 'kaynakci' ? a.kaynakci === isim : a.montajci === isim;
-    }).sort((a,b) => new Date(b.savedAt) - new Date(a.savedAt));
-
-    if (!forms.length) { rpCloseModal(); return; }
-
-    const rolLbl = rol === 'kaynakci' ? '🔥 Kaynakçı' : '🔧 Montajcı';
-    const rolRenk = rol === 'kaynakci' ? '#dc2626' : '#2563eb';
-    const toplamHata = forms.reduce((s,f) => s + rpAnalyzeForm(f).hata, 0);
-
-    const formBlocks = forms.map(f => {
-      const a = rpAnalyzeForm(f);
-      const tarih = new Date(f.savedAt||f.updatedAt).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'});
-      // Sadece T tipinde HAYIR olan satırlar (sonradan EVET'e çevrilenler dahil)
-      const hatalar = kfFormGetRows(f).filter(r => (r[7]||'').toUpperCase().trim()==='T' && kxHayirMi(r));
-      const hataHtml = hatalar.length === 0
-        ? `<div style="font-size:11px;color:#16a34a;padding:4px 0;">✅ Bu formda hata yok</div>`
-        : hatalar.map(r => `<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid #f3f4f6;">
-            <span style="font-size:10px;font-weight:800;color:#dc2626;background:#fee2e2;border-radius:4px;padding:2px 6px;white-space:nowrap;flex-shrink:0;">${r[0]||'—'}</span>
-            <span style="font-size:11px;color:#374151;">${r[1]||''}${kxGiderildi(r) ? ` <span style="display:inline-block;font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;border-radius:4px;padding:1px 6px;white-space:nowrap;">giderildi → ${kxGiderildi(r)}</span>` : ''}</span>
-            <span style="font-size:10px;color:#9ca3af;white-space:nowrap;flex-shrink:0;">${r[2]||''}</span>
-          </div>`).join('');
-      const bc = a.passRate===null?'#9ca3af':a.passRate>=90?'#16a34a':a.passRate>=70?'#d97706':'#dc2626';
-      return `<div style="border:1px solid ${a.hata>0?'#fca5a5':'#e5e7eb'};border-radius:10px;margin-bottom:10px;overflow:hidden;">
-        <div style="background:${a.hata>0?'#fff1f1':'#f9fafb'};padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer;" onclick="rpShowDetail('${f.id}')">
-          <div style="flex:1;">
-            <div style="font-size:12px;font-weight:800;color:#111827;">${f.name||'—'}</div>
-            <div style="font-size:10px;color:#6b7280;margin-top:1px;">${f.modelLabel||'—'} &nbsp;·&nbsp; ${tarih}</div>
-          </div>
-          <span style="font-size:16px;font-weight:900;color:${bc};">${a.passRate!==null?'%'+a.passRate:'—'}</span>
-          <span style="font-size:11px;font-weight:700;color:${a.hata>0?'#dc2626':'#16a34a'};">${a.hata>0?a.hata+' hata':'✓ Hatasız'}</span>
-          <span style="font-size:10px;color:#9ca3af;">detay ▶</span>
+  function rpShowPersonelDetail(anahtarEnc, rol) {
+    const R = KX_ROLLER[rol];
+    if (!R) return;
+    const anahtar = decodeURIComponent(anahtarEnc), esc = kfHEsc;
+    const enc = s => encodeURIComponent(s).replace(/'/g, '%27');
+    const liste = rpApplyFilters(window._rpForms)
+      .map(f => ({ f, g: kxTrGun(f.savedAt || f.updatedAt), s: kxFormSorumlu(f) }))
+      .filter(x => x.s.kisi[rol].anahtar === anahtar)
+      .sort((a, b) => new Date(b.f.savedAt || b.f.updatedAt) - new Date(a.f.savedAt || a.f.updatedAt));
+    if (!liste.length) { rpCloseModal(); return; }
+    const o = _prOzet([...liste].reverse(), rol, anahtar); // seri hesabı eskiden yeniye
+    const ad = (kxPrKisiler(liste).find(k => k.anahtar === anahtar) || {}).ad || anahtar;
+    const rolKucuk = R.ad.toLocaleLowerCase('tr-TR');
+    const bloklar = liste.map(({ f, s }) => {
+      const h = s.hatalar.filter(x => x.rol === rol), diger = s.hatalar.length - h.length;
+      const tarih = new Date(f.savedAt || f.updatedAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return `<div class="prd-f${h.length ? ' prd-hatali' : ''}">
+        <div class="prd-fb" role="button" tabindex="0" onclick="rpShowDetail('${esc(f.id)}')" onkeydown="if(event.key==='Enter')this.click()">
+          <div class="prd-fa"><b>${esc(f.name || '—')}</b><small>${esc(f.modelLabel || '—')} · ${tarih}</small></div>
+          <span class="prd-n">${h.length ? h.length + ' uygunsuzluk' : '✓ Hatasız'}</span><span class="prd-ok">Form ▶</span>
         </div>
-        ${hatalar.length > 0 ? `<div style="padding:8px 14px;">${hataHtml}</div>` : `<div style="padding:6px 14px;">${hataHtml}</div>`}
+        <div class="prd-ic">
+          ${h.length ? h.map(x => `<div class="prd-h"><span class="prd-kod">${esc(x.kod)}</span><span class="prd-ac">${esc(x.aciklama || '—')}${x.giderildi ? ' <span class="prd-gid">giderildi</span>' : ''}${x.not ? `<small>“${esc(x.not)}”</small>` : ''}</span><span class="prd-grup">${esc(x.grup)}</span></div>`).join('')
+            : `<div class="prd-temiz">✅ Bu makinede ${rolKucuk}ya yazılan uygunsuzluk yok</div>`}
+          ${diger ? `<div class="prd-diger">Bu makinede başka sorumluya yazılan ${diger} uygunsuzluk daha var.</div>` : ''}
+        </div>
       </div>`;
     }).join('');
-
     document.getElementById('rp-mbox').innerHTML = `
-      <div style="background:${rolRenk};color:#fff;padding:15px 18px;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-between;">
-        <div>
-          <div style="font-size:14px;font-weight:800;">${isim}</div>
-          <div style="font-size:11px;opacity:.8;margin-top:2px;">${rolLbl} · ${forms.length} form · toplam ${toplamHata} hata</div>
-        </div>
-        <button onclick="rpCloseModal()" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:26px;height:26px;border-radius:50%;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
+      <div class="prd-bas" style="background:${R.renk}">
+        <div class="prd-ba"><b>${esc(ad)}</b><small>${R.ikon} ${R.ad} · ${o.makine} makine · ${o.hatasiz} hatasız · ${o.hata} uygunsuzluk${o.giderilen ? ` (${o.giderilen} giderildi)` : ''}</small></div>
+        <button type="button" class="prd-pdf" onclick="kxPrSecim(decodeURIComponent('${enc(anahtar)}'))" title="Aylık, 3 aylık, 6 aylık ya da yıllık rapor">📄 PDF</button>
+        <button type="button" class="prd-x" onclick="rpCloseModal()" aria-label="Kapat">✕</button>
       </div>
-      <div style="padding:14px 18px;max-height:70vh;overflow-y:auto;">${formBlocks}</div>`;
+      <div class="prd-govde">${bloklar}</div>`;
     document.getElementById('rp-modal').style.display = 'block';
   }
 
@@ -5469,13 +5423,15 @@
       XLSX.utils.book_append_sheet(wb, ws, '\u00D6zet');
       // Her HAYIR maddesi ayr\u0131 sat\u0131r \u2014 uygunsuzluk listesi
       // Sonradan EVET'e \u00E7evrilen HAYIR da listelenir; Sonu\u00E7 s\u00FCtunu "HAYIR \u2192 EVET" yazar
-      const nc = [['Tarih','Model','Form Ad\u0131 / Seri No','KOD','A\u00E7\u0131klama','Grup','Sonu\u00E7','Kaynak\u00E7\u0131','Montajc\u0131']];
+      // Sorumlu: maddenin yazıldığı rol (Ayarlar → Hata sorumluluğu) ve formda o roldeki kişi
+      const nc = [['Tarih','Model','Form Ad\u0131 / Seri No','KOD','A\u00E7\u0131klama','Grup','Sonu\u00E7','Kaynak\u00E7\u0131','Montajc\u0131','Sorumlu','Sorumlu ki\u015Fi']];
       filtered.forEach(f => {
-        const a = rpAnalyzeForm(f);
+        const a = rpAnalyzeForm(f), seri = kxFormSeri(f);
         kfFormGetRows(f).filter(kxHayirMi).forEach(r => {
-          const g = kxGiderildi(r);
+          const g = kxGiderildi(r), rol = kxSorumlu(seri, String(r[0] || '').trim());
           nc.push([new Date(f.savedAt||f.updatedAt).toLocaleDateString('tr-TR'), f.modelLabel||'', f.name||'',
-            r[0]||'', r[1]||'', r[2]||'', g ? 'HAYIR \u2192 ' + g : 'HAYIR', a.kaynakci, a.montajci]);
+            r[0]||'', r[1]||'', r[2]||'', g ? 'HAYIR \u2192 ' + g : 'HAYIR', a.kaynakci, a.montajci,
+            rol === '-' ? 'Ki\u015Fiye yaz\u0131lmaz' : KX_ROLLER[rol].ad, rol === 'K' ? a.kaynakci : rol === 'M' ? a.montajci : '']);
         });
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(nc), 'Uygunsuzluklar');
@@ -5490,6 +5446,1160 @@
   }
 
   function rpExportPDF() { window.print(); }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // HATA SORUMLULUĞU — her uygunsuzluk, maddenin sorumlusu olan personele yazılır
+  // Kaynakçının işi olan madde formdaki kaynakçıya (K9011), diğer bütün maddeler montajcıya (K9012).
+  // Uygunsuzluk: raporlardaki gibi HAYIR ya da önce HAYIR denip sonra EVET yapılan madde (kxHayirMi).
+  // Aşağıdaki varsayılan liste Ayarlar → Hata sorumluluğu'nda seri bazında değiştirilir. Değişiklikler
+  // Supabase kx_ayarlar tablosunun 'sorumluluk' satırında durur: { seriler: { LYM: { K5003: 'M' } } }
+  // Roller: 'K' kaynakçı · 'M' montajcı · '-' kişiye yazılmaz
+  // Arşiv işi (kalitex-arsiv) listeyi iki işaret arasındaki metinden okur; liste değişince personel
+  // raporları kendiliğinden yenilenir. İşaretleri silmeyin, listeyi aralarında tutun.
+  // ═════════════════════════════════════════════════════════════════════════
+  // KX-SORUMLU-BASLA
+  const KX_SORUMLU_VARSAYILAN = {
+    // Bütün serilerde kaynakçıya yazılan maddeler
+    temel: [
+      'K5000', 'K5001', 'K5002',               // makine sacları: çizik, eğrilik, bombe
+      'K5003', 'K5004', 'K5006', 'K5007',      // makine duruşu eğrilik, satine sac uyumu, dış / iç sac işaretleri
+      'K5009', 'K5010', 'K5011', 'K5013',      // keskin kenar ve çapak, kaynak dikişi, demir bulaşması, dış ölçüler
+      'K2010', 'K2011', 'K2012', 'K2013', 'K2014', 'K2015', 'K2016', 'K2017', // tank kaynak sızıntıları
+      'K2018', 'K2019', 'K2020', 'K2021', 'K2022', // gövde ve kapak kaynak sızıntıları
+      'K2032',                                 // tank su tutma testi
+      'K2008',                                 // menteşeler sızıntı
+      'K2031',                                 // sepet tahrik göbeği silikondan su kaçırma
+      'K1047',                                 // seviye belirtici sac kaynatılmış mı
+      'K6005', 'K6006', 'K6007', 'K6008'       // kaynak lekeleri
+    ],
+    // Bu serilerde ayrıca: buhar tahliye (egzoz) fanı silikonu ve sızıntısı, pompa tesisat hattı (cıvata, tesisat, sızıntı)
+    ek: {
+      KBN: ['K1009', 'K2023', 'K1000', 'K1002', 'K2001', 'K2000', 'K5005'],
+      VDL: ['K1009', 'K2023', 'K1000', 'K1002', 'K2001', 'K2000', 'K5005']
+    }
+  };
+  // KX-SORUMLU-BITIS
+  const KX_ROLLER = {
+    K: { ad: 'Kaynakçı', cogul: 'Kaynakçılar', kod: 'K9011', ikon: '🔥', renk: '#dc2626', acik: '#fee2e2' },
+    M: { ad: 'Montajcı', cogul: 'Montajcılar', kod: 'K9012', ikon: '🔧', renk: '#2563eb', acik: '#dbeafe' }
+  };
+  const KX_SERILER = [...new Set(KH_MODELS.map(m => m.series))];
+  const KX_SERI_DIGER = 'DİĞER'; // bir seriye bağlanamayan proje formları
+  const _kxSorVars = {
+    temel: new Set(KX_SORUMLU_VARSAYILAN.temel),
+    ek: Object.fromEntries(Object.entries(KX_SORUMLU_VARSAYILAN.ek).map(([s, l]) => [s, new Set(l)]))
+  };
+  function kxSorumluVarsayilan(seri, kod) {
+    return _kxSorVars.temel.has(kod) || (_kxSorVars.ek[seri] && _kxSorVars.ek[seri].has(kod)) ? 'K' : 'M';
+  }
+  function kxSorumlulukAyari() {
+    const a = KX_AYAR.sorumluluk;
+    return a && typeof a === 'object' && a.seriler && typeof a.seriler === 'object' ? a : { seriler: {} };
+  }
+  function kxSorumlu(seri, kod) {
+    const o = (kxSorumlulukAyari().seriler[seri] || {})[kod];
+    return o === 'K' || o === 'M' || o === '-' ? o : kxSorumluVarsayilan(seri, kod);
+  }
+  // Formun serisi: model formunda modelin serisi, proje formunda proje adının ilk kelimesi (KNV 90 7500 → KNV)
+  function kxFormSeri(f) {
+    const id = String((f && f.modelId) || '');
+    const m = KH_MODELS.find(x => x.id === id);
+    if (m) return m.series;
+    const ilk = String((f && f.modelLabel) || '').replace(/^Proje:\s*/i, '').trim().split(/\s+/)[0].toLocaleUpperCase('tr-TR');
+    return KX_SERILER.includes(ilk) ? ilk : KX_SERI_DIGER;
+  }
+  // Personel adının karşılaştırma anahtarı ("Hakan Gül" = "HAKAN GÜL"); boş ve "Bilinmiyor" kişi sayılmaz
+  function kxKisiAnahtar(ad) {
+    const b = String(ad == null ? '' : ad).replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR');
+    return b === 'BİLİNMİYOR' ? '' : b;
+  }
+  // Formdaki uygunsuzlukların sorumluya göre dağılımı
+  //  kisi: { K: { ad, anahtar }, M: { ad, anahtar } } — formdaki kaynakçı ve montajcı
+  //  hatalar: [{ kod, aciklama, grup, not, rol, kisi, giderildi }] — kisi boşsa personel belirtilmemiş
+  //  kontrol / kodlar: rol başına EVET/HAYIR sonuçlu madde sayısı ve kodları (oranlar için)
+  function kxFormSorumlu(f) {
+    const seri = kxFormSeri(f), rows = kfFormGetRows(f);
+    const kisiAl = kod => {
+      const r = rows.find(x => x && String(x[0] || '').trim().toUpperCase() === kod);
+      const ad = r ? String(r[3] == null ? '' : r[3]).replace(/\s+/g, ' ').trim() : '';
+      return { ad, anahtar: kxKisiAnahtar(ad) };
+    };
+    const kisi = { K: kisiAl('K9011'), M: kisiAl('K9012') };
+    const hatalar = [], kontrol = { K: 0, M: 0, '-': 0 }, kodlar = { K: [], M: [], '-': [] };
+    rows.forEach(r => {
+      if (!r || r[6] !== 1 || !r[0] || String(r[7] || '').toUpperCase().trim() !== 'T') return;
+      const hayir = kxHayirMi(r);
+      if (!hayir && String(r[3] || '').trim().toUpperCase() !== 'EVET') return; // KD ve boş madde kontrol sayılmaz
+      const kod = String(r[0]).trim(), rol = kxSorumlu(seri, kod);
+      kontrol[rol]++;
+      kodlar[rol].push(kod);
+      if (hayir) hatalar.push({
+        kod, aciklama: String(r[1] || '').trim(), grup: String(r[2] || '').trim(), not: String(r[4] || '').trim(),
+        rol, kisi: rol === '-' ? '' : kisi[rol].anahtar, giderildi: kxGiderildi(r)
+      });
+    });
+    return { seri, kisi, hatalar, kontrol, kodlar };
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // PERSONEL RAPORU — aylık, 3 aylık, 6 aylık ve yıllık PDF (kişi raporu + personel özeti)
+  // Rapor sayfasındaki "Personel raporu" düğmesi ve günlük arşiv işi (Drive → KaliteX/Personel Raporları)
+  // aynı kodu kullanır. Form, ilk kaydedildiği güne (Türkiye saati) göre döneme girer.
+  // ═════════════════════════════════════════════════════════════════════════
+  const KX_PR_AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  const KX_PR_AY_KISA = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  const KX_PR_TURLER = {
+    ay: { ad: 'Aylık', birim: 'ay', altAd: 'Hafta' },
+    ceyrek: { ad: '3 Aylık', birim: 'çeyrek', altAd: 'Ay' },
+    yariyil: { ad: '6 Aylık', birim: 'yarıyıl', altAd: 'Ay' },
+    yil: { ad: 'Yıllık', birim: 'yıl', altAd: 'Ay' }
+  };
+  const _kxTrGunBicim = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' });
+  // Türkiye saatiyle gün: 'YYYY-AA-GG'
+  function kxTrGun(t) {
+    if (!t) return null;
+    const d = new Date(t);
+    if (isNaN(d)) return null;
+    const p = {};
+    _kxTrGunBicim.formatToParts(d).forEach(x => { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day;
+  }
+  const _prPad = n => String(n).padStart(2, '0');
+  const _prTarih = g => { const [y, m, d] = g.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const _prEkle = (g, n) => { const t = _prTarih(g); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const _prGunNo = g => String(Number(g.slice(8, 10)));
+  const _prNokta = g => g ? g.slice(8, 10) + '.' + g.slice(5, 7) + '.' + g.slice(0, 4) : '—';
+  const _prAySonu = (y, a) => _prEkle(a === 12 ? `${y + 1}-01-01` : `${y}-${_prPad(a + 1)}-01`, -1);
+  function _prAralik(bas, son) {
+    const y1 = +bas.slice(0, 4), m1 = +bas.slice(5, 7), y2 = +son.slice(0, 4), m2 = +son.slice(5, 7);
+    if (y1 !== y2) return `${_prGunNo(bas)} ${KX_PR_AYLAR[m1 - 1]} ${y1} – ${_prGunNo(son)} ${KX_PR_AYLAR[m2 - 1]} ${y2}`;
+    if (m1 !== m2) return `${_prGunNo(bas)} ${KX_PR_AYLAR[m1 - 1]} – ${_prGunNo(son)} ${KX_PR_AYLAR[m2 - 1]} ${y2}`;
+    return `${_prGunNo(bas)} – ${_prGunNo(son)} ${KX_PR_AYLAR[m2 - 1]} ${y2}`;
+  }
+  // ISO hafta (Pazartesi–Pazar)
+  function _prHafta(g) {
+    const bas = _prEkle(g, -((_prTarih(g).getUTCDay() + 6) % 7));
+    const persembe = _prTarih(_prEkle(bas, 3)), yil = persembe.getUTCFullYear();
+    return { bas, son: _prEkle(bas, 6), no: 1 + Math.floor((persembe - Date.UTC(yil, 0, 1)) / 864e5 / 7) };
+  }
+  // Dönem: tur 'ay' | 'ceyrek' | 'yariyil' | 'yil', g dönemin içinden bir gün ('YYYY-AA-GG')
+  // Alt dönemler: ayda haftalar (ay sınırında kırpılır), diğerlerinde aylar
+  function kxPrDonem(tur, g) {
+    if (!KX_PR_TURLER[tur] || !/^\d{4}-\d{2}-\d{2}$/.test(String(g || ''))) throw new Error('Geçersiz dönem: ' + tur + ' ' + g);
+    const y = +g.slice(0, 4), m = +g.slice(5, 7);
+    const no = tur === 'ay' ? m : tur === 'ceyrek' ? Math.ceil(m / 3) : tur === 'yariyil' ? (m <= 6 ? 1 : 2) : 1;
+    const a1 = tur === 'ay' ? m : tur === 'ceyrek' ? 3 * no - 2 : tur === 'yariyil' ? 6 * no - 5 : 1;
+    const a2 = tur === 'ay' ? m : tur === 'ceyrek' ? 3 * no : tur === 'yariyil' ? 6 * no : 12;
+    const bas = `${y}-${_prPad(a1)}-01`, son = _prAySonu(y, a2);
+    const altlar = [];
+    if (tur === 'ay') {
+      for (let gg = bas; gg <= son;) {
+        const h = _prHafta(gg), s = h.son < son ? h.son : son;
+        altlar.push({ ad: h.no + '. hafta', aralik: (gg === s ? '' : _prGunNo(gg) + '–') + `${_prGunNo(s)} ${KX_PR_AY_KISA[+s.slice(5, 7) - 1]}`, bas: gg, son: s });
+        gg = _prEkle(s, 1);
+      }
+    } else {
+      for (let a = a1; a <= a2; a++) {
+        const b = `${y}-${_prPad(a)}-01`, s = _prAySonu(y, a);
+        altlar.push({ ad: KX_PR_AYLAR[a - 1], aralik: `${_prGunNo(b)}–${_prGunNo(s)} ${KX_PR_AY_KISA[a - 1]}`, bas: b, son: s });
+      }
+    }
+    const T = KX_PR_TURLER[tur];
+    return {
+      tur, turAd: T.ad, birim: T.birim, altAd: T.altAd, yil: y, no, bas, son, altlar,
+      ad: tur === 'ay' ? `${KX_PR_AYLAR[m - 1]} ${y}` : tur === 'ceyrek' ? `${no}. Çeyrek ${y}` : tur === 'yariyil' ? `${no}. Yarıyıl ${y}` : String(y),
+      dosyaAd: tur === 'ay' ? `${y}-${_prPad(m)} ${KX_PR_AYLAR[m - 1]}` : tur === 'ceyrek' ? `${y} ${no}. Çeyrek` : tur === 'yariyil' ? `${y} ${no}. Yarıyıl` : String(y),
+      aralik: _prAralik(bas, son)
+    };
+  }
+  const kxPrOnceki = d => kxPrDonem(d.tur, _prEkle(d.bas, -1));
+
+  // Dönemin formları (eskiden yeniye) ve her formun sorumluluk dağılımı
+  function _prListe(formlar, bas, son) {
+    return (formlar || [])
+      .map(f => ({ f, g: kxTrGun(f.savedAt || f.updatedAt) }))
+      .filter(x => x.g && x.g >= bas && x.g <= son)
+      .sort((a, b) => (new Date(a.f.savedAt || a.f.updatedAt) - new Date(b.f.savedAt || b.f.updatedAt)) || String(a.f.id).localeCompare(String(b.f.id)))
+      .map(x => Object.assign(x, { s: kxFormSorumlu(x.f) }));
+  }
+  // Listede adı geçen personel: kaynakçı ve/veya montajcı (adın en sık yazılışı gösterilir)
+  function kxPrKisiler(liste) {
+    const m = new Map();
+    for (const { s } of liste) for (const rol of ['K', 'M']) {
+      const k = s.kisi[rol];
+      if (!k.anahtar) continue;
+      if (!m.has(k.anahtar)) m.set(k.anahtar, { anahtar: k.anahtar, adlar: new Map(), roller: new Set() });
+      const x = m.get(k.anahtar);
+      x.roller.add(rol);
+      x.adlar.set(k.ad, (x.adlar.get(k.ad) || 0) + 1);
+    }
+    return [...m.values()].map(x => ({
+      anahtar: x.anahtar,
+      ad: [...x.adlar.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr'))[0][0],
+      roller: ['K', 'M'].filter(r => x.roller.has(r))
+    })).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
+  }
+  const _prYuzde1 = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
+  // Bir personelin (anahtar boşsa rolün bütün ekibinin) bir roldeki özeti
+  function _prOzet(liste, rol, anahtar) {
+    const o = { makine: 0, hatasiz: 0, hataliMakine: 0, hata: 0, giderilen: 0, kontrol: 0, enUzunSeri: 0, kisi: 0 };
+    const kisiler = new Set();
+    let seri = 0;
+    for (const { s } of liste) {
+      const k = s.kisi[rol].anahtar;
+      if (!k || (anahtar && k !== anahtar)) continue;
+      const h = s.hatalar.filter(x => x.rol === rol);
+      kisiler.add(k);
+      o.makine++;
+      o.hata += h.length;
+      o.giderilen += h.filter(x => x.giderildi).length;
+      o.kontrol += s.kontrol[rol];
+      if (h.length) { o.hataliMakine++; seri = 0; }
+      else { o.hatasiz++; seri++; if (seri > o.enUzunSeri) o.enUzunSeri = seri; }
+    }
+    o.kisi = kisiler.size;
+    o.hatasizOran = _prYuzde1(o.hatasiz, o.makine);
+    o.hataOrt = o.makine ? Math.round(o.hata / o.makine * 100) / 100 : null;
+    o.maddeGecme = _prYuzde1(o.kontrol - o.hata, o.kontrol);
+    return o;
+  }
+  // Madde bazında uygunsuzluklar (anahtar boşsa rolün bütün ekibi): kaç makinede, kimde, alt dönem dağılımı
+  function _prHatalar(liste, rol, anahtar, altlar) {
+    const m = new Map();
+    const al = kod => {
+      if (!m.has(kod)) m.set(kod, { kod, aciklama: '', grup: '', kontrol: 0, makineler: [], alt: (altlar || []).map(() => 0), kisiler: new Map() });
+      return m.get(kod);
+    };
+    for (const x of liste) {
+      const { s, g } = x, k = s.kisi[rol];
+      if (!k.anahtar || (anahtar && k.anahtar !== anahtar)) continue;
+      s.kodlar[rol].forEach(kod => { al(kod).kontrol++; });
+      const ai = (altlar || []).findIndex(a => g >= a.bas && g <= a.son);
+      s.hatalar.forEach(h => {
+        if (h.rol !== rol) return;
+        const e = al(h.kod);
+        e.aciklama = h.aciklama || e.aciklama; e.grup = h.grup || e.grup; // en yeni formdaki yazılış
+        e.makineler.push({ x, giderildi: h.giderildi, not: h.not });
+        if (ai >= 0) e.alt[ai]++;
+        e.kisiler.set(k.ad, (e.kisiler.get(k.ad) || 0) + 1);
+      });
+    }
+    return [...m.values()].filter(e => e.makineler.length).map(e => Object.assign(e, {
+      sayi: e.makineler.length, oran: _prYuzde1(e.makineler.length, e.kontrol),
+      giderilen: e.makineler.filter(y => y.giderildi).length
+    })).sort((a, b) => b.sayi - a.sayi || (b.oran || 0) - (a.oran || 0) || a.kod.localeCompare(b.kod, 'tr'));
+  }
+  function _prNotlar(metinler, encok) {
+    const m = new Map();
+    metinler.map(s => String(s || '').trim()).filter(Boolean).forEach(s => {
+      const a = s.toLocaleLowerCase('tr-TR');
+      if (!m.has(a)) m.set(a, { metin: s, n: 0 });
+      m.get(a).n++;
+    });
+    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, encok || 4);
+  }
+  const _prMakineAdi = f => String(f.modelLabel || '—').replace(/^Proje:\s*/i, 'Proje ') + ' · ' + (String(f.name || '').trim() || 'Adsız');
+  const _prKisalt = (s, n) => (s = String(s || '')).length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+  // Fotoğraflar: önce her maddeden birer tane (en yeni makineden), yer kalırsa ikinciler; aynı maddeninkiler yan yana
+  function _prFotolar(hatalar, encok) {
+    const adaylar = hatalar.map((h, i) => {
+      const gruplar = [...h.makineler].sort((a, b) => b.x.g.localeCompare(a.x.g)).map(mk => ({
+        mk, fotolar: kfFormGetPhotos(mk.x.f).filter(p => p && p.id && String(p.kod || '').trim() === h.kod)
+          .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))
+      })).filter(gr => gr.fotolar.length);
+      const sira = [];
+      for (let t = 0; gruplar.some(gr => gr.fotolar.length > t); t++) gruplar.forEach(gr => { if (gr.fotolar[t]) sira.push({ p: gr.fotolar[t], mk: gr.mk }); });
+      return { h, i, sira };
+    }).filter(a => a.sira.length);
+    const secilen = [];
+    for (let t = 0; secilen.length < encok && adaylar.some(a => a.sira.length > t); t++) {
+      adaylar.forEach(a => { if (a.sira[t] && secilen.length < encok) secilen.push({ h: a.h, i: a.i, t, p: a.sira[t].p, mk: a.sira[t].mk }); });
+    }
+    return secilen.sort((a, b) => a.i - b.i || a.t - b.t).map((s, n) => ({
+      anahtar: 'p' + (n + 1), meta: s.p, kod: s.h.kod, aciklama: _prKisalt(s.h.aciklama, 70),
+      makine: _prMakineAdi(s.mk.x.f), tarih: _prNokta(s.mk.x.g), giderildi: s.mk.giderildi, not: _prKisalt(s.mk.not, 80)
+    }));
+  }
+  // Başlık altı açıklamasının görünmez işareti: sayfa sonunda başlıkla birlikte yalnız kalan açıklama tanınsın (_prYetim)
+  const _PR_ACIKLAMA = 0.001;
+  const _prOlusturma = () => new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  // Bir personelin dönem raporu verisi · secenek.link(formId) → formun PDF bağlantısı (arşivde Drive)
+  function kxPrKisiVeri(formlar, d, anahtar, secenek) {
+    const link = (secenek && secenek.link) || (() => null);
+    const liste = _prListe(formlar, d.bas, d.son);
+    const od = kxPrOnceki(d), oListe = _prListe(formlar, od.bas, od.son);
+    const kisi = kxPrKisiler(liste).find(k => k.anahtar === kxKisiAnahtar(anahtar));
+    if (!kisi) throw new Error('Bu dönemde bu personelin formu yok.');
+    const roller = kisi.roller.map(rol => {
+      const benim = liste.filter(x => x.s.kisi[rol].anahtar === kisi.anahtar);
+      const ozet = _prOzet(liste, rol, kisi.anahtar), onceki = _prOzet(oListe, rol, kisi.anahtar);
+      const hatalar = _prHatalar(liste, rol, kisi.anahtar, d.altlar);
+      const modeller = new Map();
+      benim.forEach(x => {
+        const ad = String(x.f.modelLabel || '—').replace(/^Proje:\s*/i, 'Proje ');
+        if (!modeller.has(ad)) modeller.set(ad, []);
+        modeller.get(ad).push(x);
+      });
+      return {
+        rol, rolAd: KX_ROLLER[rol].ad, cogul: KX_ROLLER[rol].cogul,
+        ozet, onceki: onceki.makine ? onceki : null, ekip: _prOzet(liste, rol, null),
+        altlar: d.altlar.map(a => ({ ad: a.ad, aralik: a.aralik, ozet: _prOzet(benim.filter(x => x.g >= a.bas && x.g <= a.son), rol, kisi.anahtar) })),
+        hatalar: hatalar.map(h => ({
+          kod: h.kod, aciklama: h.aciklama, grup: h.grup, sayi: h.sayi, kontrol: h.kontrol, oran: h.oran, giderilen: h.giderilen, alt: h.alt,
+          makineler: h.makineler.map(y => ({ ad: _prMakineAdi(y.x.f), tarih: _prNokta(y.x.g).slice(0, 5), giderildi: y.giderildi })),
+          notlar: _prNotlar(h.makineler.map(y => y.not))
+        })),
+        _hatalar: hatalar,
+        modeller: [...modeller.entries()].map(([ad, l]) => Object.assign({ ad }, _prOzet(l, rol, kisi.anahtar)))
+          .sort((a, b) => b.makine - a.makine || b.hata - a.hata || a.ad.localeCompare(b.ad, 'tr')),
+        makineler: benim.map(x => {
+          const h = x.s.hatalar.filter(y => y.rol === rol);
+          return {
+            id: x.f.id, tarih: _prNokta(x.g), model: String(x.f.modelLabel || '—').replace(/^Proje:\s*/i, 'Proje '),
+            seri: String(x.f.name || '').trim() || 'Adsız', hata: h.length, giderilen: h.filter(y => y.giderildi).length,
+            kodlar: h.map(y => y.kod), link: link(x.f.id) || null
+          };
+        })
+      };
+    });
+    // Fotoğraflar: rollerin uygunsuzlukları birlikte, en sık olandan başlayarak
+    const tumHatalar = roller.flatMap(r => r._hatalar).sort((a, b) => b.sayi - a.sayi);
+    const fotolar = _prFotolar(tumHatalar, 9);
+    roller.forEach(r => { delete r._hatalar; });
+    const T = KX_PR_TURLER[d.tur];
+    return {
+      tip: 'kisi', baslik: 'PERSONEL KALİTE RAPORU',
+      ustYazi: 'Personel Kalite Raporu · ' + kisi.ad + ' · ' + d.ad,
+      kisi: { ad: kisi.ad, anahtar: kisi.anahtar, roller: kisi.roller },
+      donem: { tur: d.tur, turAd: T.ad, ad: d.ad, aralik: d.aralik, birim: d.birim, altAd: d.altAd, dosyaAd: d.dosyaAd },
+      olusturma: _prOlusturma(), roller, fotolar
+    };
+  }
+
+  // Dönemin bütün personelini karşılaştıran özet
+  function kxPrOzetVeri(formlar, d) {
+    const liste = _prListe(formlar, d.bas, d.son);
+    const od = kxPrOnceki(d), oListe = _prListe(formlar, od.bas, od.son);
+    const genel = l => {
+      const g = { makine: l.length, hata: 0, K: 0, M: 0, yazilmayan: 0, bilinmeyen: 0, giderilen: 0, hatasiz: 0 };
+      l.forEach(({ s }) => {
+        if (!s.hatalar.length) g.hatasiz++;
+        s.hatalar.forEach(h => {
+          g.hata++;
+          if (h.giderildi) g.giderilen++;
+          if (h.rol === '-') g.yazilmayan++;
+          else { g[h.rol]++; if (!h.kisi) g.bilinmeyen++; }
+        });
+      });
+      g.hatasizOran = _prYuzde1(g.hatasiz, g.makine);
+      return g;
+    };
+    const kisiler = kxPrKisiler(liste);
+    const roller = ['K', 'M'].map(rol => {
+      const ekip = _prOzet(liste, rol, null), oEkip = _prOzet(oListe, rol, null);
+      const hatalar = _prHatalar(liste, rol, '', []);
+      return {
+        rol, rolAd: KX_ROLLER[rol].ad, cogul: KX_ROLLER[rol].cogul,
+        ekip, onceki: oEkip.makine ? oEkip : null,
+        kisiler: kisiler.filter(k => k.roller.includes(rol)).map(k => {
+          const o = _prOzet(liste, rol, k.anahtar), p = _prOzet(oListe, rol, k.anahtar);
+          const enSik = _prHatalar(liste, rol, k.anahtar, [])[0];
+          return { ad: k.ad, ozet: o, onceki: p.makine ? p : null, enSik: enSik ? { kod: enSik.kod, aciklama: enSik.aciklama, sayi: enSik.sayi } : null };
+        }).sort((a, b) => (a.ozet.hataOrt - b.ozet.hataOrt) || (b.ozet.makine - a.ozet.makine) || a.ad.localeCompare(b.ad, 'tr')),
+        hatalar: hatalar.slice(0, 10).map(h => ({
+          kod: h.kod, aciklama: h.aciklama, grup: h.grup, sayi: h.sayi, kontrol: h.kontrol, oran: h.oran, giderilen: h.giderilen,
+          kisiler: [...h.kisiler.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr')).map(([ad, n]) => ({ ad, n }))
+        })),
+        hataSayisi: hatalar.length
+      };
+    });
+    const g = genel(liste), T = KX_PR_TURLER[d.tur];
+    return {
+      tip: 'ozet', baslik: 'PERSONEL ÖZETİ',
+      ustYazi: 'Personel Özeti · ' + d.ad,
+      donem: { tur: d.tur, turAd: T.ad, ad: d.ad, aralik: d.aralik, birim: d.birim, altAd: d.altAd, dosyaAd: d.dosyaAd },
+      olusturma: _prOlusturma(),
+      genel: g, onceki: oListe.length ? genel(oListe) : null, roller,
+      altlar: d.altlar.map(a => {
+        const l = liste.filter(x => x.g >= a.bas && x.g <= a.son), s = genel(l);
+        return { ad: a.ad, aralik: a.aralik, makine: s.makine, hatali: s.makine - s.hatasiz, hata: s.hata, K: s.K, M: s.M, hatasizOran: s.hatasizOran };
+      }),
+      fotolar: []
+    };
+  }
+
+  // ── PDF şablonu (dönem raporlarıyla aynı görsel dil) ──
+  function kxPrPdfTanim(v, images, kir, bilgi) {
+    const K = KX_R, T = kxPdfTemiz, G = 523.28;
+    const sayi = n => n == null ? '—' : String(n).replace('.', ',');
+    const yz = n => n == null ? '—' : '%' + sayi(n);
+    const oncekiAd = 'önceki ' + v.donem.birim;
+    let no = 0, altNo = 0;
+    const bolum = baslik => {
+      no++;
+      const id = 'kxb-' + no, kirik = kir.has(id);
+      return { id, text: [{ text: no + '   ', color: K.kirmizi }, { text: baslik }], fontSize: 13, bold: true, color: K.metin, margin: [0, kirik ? 0 : 18, 0, 7], ...(kirik ? { pageBreak: 'before' } : {}) };
+    };
+    const altBaslik = (baslik, ek, renk) => {
+      const id = 'kxa-' + (++altNo), kirik = kir.has(id);
+      return {
+        id, ...(kirik ? { pageBreak: 'before' } : {}),
+        text: [{ text: baslik, color: renk || K.metin }, { text: ek != null ? '   ' + ek : '', color: K.soluk, bold: false, fontSize: 8.5 }],
+        fontSize: 10, bold: true, margin: [0, kirik ? 0 : 10, 0, 4]
+      };
+    };
+    const aciklama = metin => ({ text: metin, fontSize: 7.5, color: K.soluk, characterSpacing: _PR_ACIKLAMA, margin: [0, 3, 0, 6] });
+    const kayitYok = metin => ({ text: metin, fontSize: 8.5, italics: true, color: K.soluk, margin: [0, 0, 0, 4] });
+    const cizgili = {
+      hLineWidth: (i, n) => (i === 0 || i === n.table.body.length) ? 0.6 : 0.4, vLineWidth: () => 0, hLineColor: () => K.cizgi,
+      paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3.2, paddingBottom: () => 3.2
+    };
+    const bas = (metin, hiza) => ({ text: metin, fontSize: 6.5, bold: true, color: K.soluk, characterSpacing: 0.4, alignment: hiza || 'left', fillColor: K.zemin });
+    const hucre = (metin, ek) => Object.assign({ text: T(metin == null ? '' : String(metin)), fontSize: 8 }, ek || {});
+    const sag = (metin, ek) => hucre(metin, Object.assign({ alignment: 'right' }, ek || {}));
+    const tirnak = s => '“' + T(s) + '”';
+    const gidMetni = h => !h.giderilen ? '' : h.sayi === 1 ? 'Sonradan giderildi' : h.giderilen === h.sayi ? 'Tamamı sonradan giderildi' : h.giderilen + ' tanesi sonradan giderildi';
+    // Sonuç kutusundaki cümle: gid uygunsuzluktan kaçı sonradan giderildi (toplam top)
+    const gidCumle = (gid, top, ozne) => !gid ? null : {
+      text: (top === 1 ? 'Sonradan giderildi' : gid === top ? ozne + ' tamamı sonradan giderildi' : `${ozne} ${gid} tanesi sonradan giderildi`) + ': önce HAYIR, sonra EVET işaretlendi.',
+      bold: true, color: K.evetY
+    };
+    const makineListesi = liste => liste.flatMap((m, i) => [
+      (i ? ', ' : '') + T(m.ad) + ' (' + m.tarih,
+      ...(m.giderildi ? [{ text: ', giderildi', color: K.evetY, bold: true }] : []),
+      ')'
+    ]);
+    // Sayı kutucukları: değer, ad ve önceki döneme göre fark (iyiYon: artışın iyi olduğu yön)
+    const fark = (simdi, once, iyiYon, birim) => {
+      if (once == null || simdi == null) return null;
+      const f = Math.round((simdi - once) * 100) / 100, yon = f > 0 ? 1 : f < 0 ? -1 : 0;
+      const renk = !yon || !iyiYon ? K.soluk : (yon === iyiYon ? K.evetY : K.kirmizi);
+      return { yon, renk, metin: (yon > 0 ? '+' : yon < 0 ? '-' : '') + sayi(Math.abs(f)) + (birim ? ' ' + birim : '') };
+    };
+    const ucgen = (yon, renk) => `<svg xmlns="http://www.w3.org/2000/svg" width="7" height="7" viewBox="0 0 10 10">${yon > 0 ? `<path d="M5 1.5L9.5 8.5H0.5Z" fill="${renk}"/>` : yon < 0 ? `<path d="M5 8.5L9.5 1.5H0.5Z" fill="${renk}"/>` : `<rect x="1" y="4" width="8" height="2" fill="${renk}"/>`}</svg>`;
+    const kutucuklar = liste => {
+      const ARA = 7, w = (G - ARA * (liste.length - 1)) / liste.length;
+      return {
+        table: {
+          widths: liste.map(() => w),
+          body: [liste.map(k => ({
+            fillColor: K.zemin,
+            stack: [
+              { canvas: [{ type: 'rect', x: 0, y: 0, w, h: 2.5, color: k.renk }] },
+              { text: k.deger, fontSize: 20, bold: true, color: K.metin, margin: [8, 8, 4, 0], lineHeight: 1 },
+              { text: k.ad, fontSize: 7.5, color: K.ikincil, margin: [8, 2, 4, 0] },
+              k.fark
+                ? { columns: [{ svg: ucgen(k.fark.yon, k.fark.renk), width: 7, margin: [0, 1.6, 0, 0] }, { width: '*', text: [{ text: k.fark.metin, bold: true, color: k.fark.renk }, { text: '  ' + k.once, color: K.soluk }], fontSize: 6.8, margin: [3, 0, 0, 0] }], margin: [8, 5, 4, 8] }
+                : { text: k.once || ' ', fontSize: 6.8, color: K.soluk, margin: [8, 5, 4, 8] }
+            ]
+          }))]
+        },
+        layout: {
+          hLineWidth: () => 0, vLineWidth: (i, n) => (i === 0 || i === n.table.widths.length) ? 0 : ARA, vLineColor: () => '#ffffff',
+          paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0
+        }
+      };
+    };
+    const simge = iyi => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${iyi ? K.evet : K.kirmizi}"/>${iyi
+      ? '<path d="M6.8 12.4l3.5 3.5 7-7.2" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'
+      : '<rect x="10.6" y="5.6" width="2.8" height="8.6" rx="1.4" fill="#fff"/><circle cx="12" cy="17.6" r="1.7" fill="#fff"/>'}</svg>`;
+    const sonucKutusu = (iyi, baslik, satirlar) => ({
+      margin: [0, 10, 0, 0],
+      table: {
+        widths: ['*'],
+        body: [[{
+          fillColor: iyi ? K.evetZ : K.pembe,
+          columns: [
+            { svg: simge(iyi), width: 20, margin: [2, 1, 0, 0] },
+            {
+              width: '*', margin: [8, 0, 0, 0],
+              stack: [{ text: baslik, fontSize: 12, bold: true, color: iyi ? K.evetY : K.koyu }, ...satirlar.filter(Boolean).map(s => Object.assign({ fontSize: 8.5, color: K.ikincil, margin: [0, 2, 0, 0] }, typeof s === 'string' ? { text: s } : s))]
+            }
+          ]
+        }]]
+      },
+      layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 9, paddingRight: () => 9, paddingTop: () => 8, paddingBottom: () => 8 }
+    });
+    // Alt dönem grafiği: sütun = makine; kırmızı taban = uygunsuzluğu olan makine
+    const grafik = altlar => {
+      const W = G, H = 150, SOL = 24, ALT = 30, UST = 14, pw = W - SOL, ph = H - ALT - UST;
+      const enCok = Math.max(1, ...altlar.map(a => a.makine));
+      const adim = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(a => enCok / a <= 5) || Math.ceil(enCok / 5);
+      const tavan = Math.ceil(enCok / adim) * adim, y = n => UST + ph - n / tavan * ph;
+      const bant = pw / altlar.length, bw = Math.min(24, bant * 0.45);
+      const xml = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const yazi = (x, yy, metin, ek) => `<text x="${x.toFixed(1)}" y="${yy.toFixed(1)}" font-family="Roboto" ${ek}>${xml(metin)}</text>`;
+      const ustuYuvarlak = (x, yy, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h)); return `M${x} ${yy + h}V${yy + r}Q${x} ${yy} ${x + r} ${yy}H${x + w - r}Q${x + w} ${yy} ${x + w} ${yy + r}V${yy + h}Z`; };
+      let s = '';
+      for (let n = 0; n <= tavan; n += adim) {
+        s += `<line x1="${SOL}" x2="${W}" y1="${y(n).toFixed(1)}" y2="${y(n).toFixed(1)}" stroke="${K.cizgi}" stroke-width="0.7"/>`;
+        s += yazi(SOL - 6, y(n) + 2.4, n, `font-size="6.5" fill="${K.soluk}" text-anchor="end"`);
+      }
+      altlar.forEach((a, i) => {
+        const cx = SOL + bant * i + bant / 2, x = cx - bw / 2, u = a.hatali, top = a.makine, temiz = top - u;
+        if (top) {
+          const yU = y(u), yT = y(top);
+          if (u) {
+            s += temiz ? `<rect x="${x.toFixed(1)}" y="${yU.toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - yU).toFixed(1)}" fill="${K.kirmizi}"/>`
+              : `<path d="${ustuYuvarlak(x, yU, bw, y(0) - yU, 4)}" fill="${K.kirmizi}"/>`;
+            if (y(0) - yU >= 11) s += yazi(cx, y(0) - 3.5, u, `font-size="7" font-weight="bold" fill="#ffffff" text-anchor="middle"`);
+          }
+          if (temiz) s += `<path d="${ustuYuvarlak(x, yT, bw, Math.max(0.8, (u ? yU - 2 : y(0)) - yT), 4)}" fill="${K.kd}"/>`;
+          s += yazi(cx, yT - 4, top, `font-size="7.5" font-weight="bold" fill="${K.metin}" text-anchor="middle"`);
+        } else {
+          s += yazi(cx, y(0) - 4, '0', `font-size="7.5" fill="${K.soluk}" text-anchor="middle"`);
+        }
+        s += yazi(cx, H - ALT + 11, a.ad, `font-size="7.5" font-weight="bold" fill="${K.metin}" text-anchor="middle"`);
+        s += yazi(cx, H - ALT + 21, a.aralik, `font-size="6.5" fill="${K.soluk}" text-anchor="middle"`);
+      });
+      s += `<line x1="${SOL}" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="${K.ikincil}" stroke-width="0.8"/>`;
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`, width: G };
+    };
+    const grafikAciklama = (birinci, ikinci) => ({
+      margin: [0, 4, 0, 8],
+      columns: [
+        { width: 'auto', canvas: [{ type: 'rect', x: 0, y: 1.5, w: 9, h: 6, r: 1.5, color: K.kirmizi }] },
+        { width: 'auto', text: birinci, fontSize: 7.5, color: K.ikincil, margin: [4, 0, 14, 0] },
+        { width: 'auto', canvas: [{ type: 'rect', x: 0, y: 1.5, w: 9, h: 6, r: 1.5, color: K.kd }] },
+        { width: 'auto', text: ikinci, fontSize: 7.5, color: K.ikincil, margin: [4, 0, 0, 0] }
+      ]
+    });
+
+    const govde = [];
+    const NASIL = 'Uygunsuzluk: formda HAYIR işaretlenen madde. Önce HAYIR denip sonra EVET yapılan madde de sayılır ve yanında “giderildi” yazar. ' +
+      'Her uygunsuzluk, maddenin sorumlusuna yazılır: sac, kaynak ve kaynak sızıntısı gibi maddeler formdaki kaynakçıya, diğer maddeler montajcıya. ' +
+      'Hangi maddenin kime yazıldığı KaliteX uygulamasında Ayarlar sayfasının “Hata sorumluluğu” bölümündedir. Formlar ilk kaydedildikleri güne göre döneme girer.';
+
+    if (v.tip === 'kisi') {
+      const ikiRol = v.roller.length > 1;
+      v.roller.forEach(R => {
+        const o = R.ozet, p = R.onceki, e = R.ekip;
+        const once = deger => p ? oncekiAd + ': ' + deger : oncekiAd + ' kayıt yok';
+        const B = ikiRol ? altBaslik : bolum;
+        if (ikiRol) govde.push(bolum(R.rolAd + ' olarak'));
+        govde.push(kutucuklar([
+          { ad: 'Kontrol edilen makine', deger: String(o.makine), renk: K.ikincil, fark: p && fark(o.makine, p.makine, 0), once: once(p && p.makine) },
+          { ad: 'Hatasız makine oranı', deger: yz(o.hatasizOran), renk: K.evet, fark: p && fark(o.hatasizOran, p.hatasizOran, 1, 'puan'), once: once(p && yz(p.hatasizOran)) },
+          { ad: 'Yazılan uygunsuzluk', deger: String(o.hata), renk: K.kirmizi, fark: p && fark(o.hata, p.hata, -1), once: once(p && p.hata) },
+          { ad: 'Makine başına uygunsuzluk', deger: sayi(o.hataOrt), renk: K.koyu, fark: p && fark(o.hataOrt, p.hataOrt, -1), once: once(p && sayi(p.hataOrt)) },
+          { ad: 'En uzun hatasız seri', deger: String(o.enUzunSeri), renk: K.bos, once: 'art arda hatasız makine' }
+        ]));
+        const ekipSatir = e.kisi > 1
+          ? `${R.rolAd} ekibi (${e.kisi} kişi, ${e.makine} makine): hatasız makine oranı ${yz(e.hatasizOran)} · makine başına ${sayi(e.hataOrt)} uygunsuzluk`
+          : '';
+        govde.push(o.hata
+          ? sonucKutusu(false, `${o.hataliMakine} makinede toplam ${o.hata} uygunsuzluk`, [
+            `${o.makine} makinenin ${o.hatasiz} tanesi hatasız (${yz(o.hatasizOran)}) · ${R.rolAd.toLocaleLowerCase('tr-TR')} maddelerinde geçme oranı ${yz(o.maddeGecme)}`,
+            gidCumle(o.giderilen, o.hata, 'Bunların'),
+            ekipSatir
+          ])
+          : sonucKutusu(true, 'Yazılan uygunsuzluk yok', [`${o.makine} makinenin hepsi hatasız`, ekipSatir]));
+
+        // Gelişim
+        if (R.altlar.length > 1) {
+          govde.push(B(v.donem.tur === 'ay' ? 'Haftalık Gelişim' : 'Aylık Gelişim'));
+          govde.push(aciklama(`Her sütun bir ${v.donem.altAd.toLocaleLowerCase('tr-TR')}: kontrol edilen makine sayısı; kırmızı bölüm uygunsuzluk yazılan makineler.`));
+          govde.push({ unbreakable: true, stack: [grafik(R.altlar.map(a => ({ ad: a.ad, aralik: a.aralik, makine: a.ozet.makine, hatali: a.ozet.hataliMakine }))), grafikAciklama('Uygunsuzluk yazılan makine', 'Hatasız makine')] });
+          const satir = (ad, aralik, s, kalin) => [
+            hucre(ad, { bold: true }), hucre(aralik, { color: K.ikincil }), sag(s.makine, { bold: kalin }),
+            sag(s.makine ? `${s.hatasiz} (${yz(s.hatasizOran)})` : '—', { bold: kalin }),
+            sag(s.hata, { bold: kalin, color: s.hata ? K.kirmizi : K.metin }), sag(s.makine ? sayi(s.hataOrt) : '—', { bold: kalin })
+          ];
+          govde.push({
+            table: {
+              headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: ['*', 78, 44, 84, 64, 62],
+              body: [
+                [bas(v.donem.altAd.toLocaleUpperCase('tr-TR')), bas('TARİH'), bas('MAKİNE', 'right'), bas('HATASIZ MAKİNE', 'right'), bas('UYGUNSUZLUK', 'right'), bas('MAKİNE BAŞINA', 'right')],
+                ...R.altlar.map(a => satir(a.ad, a.aralik, a.ozet, false)),
+                satir('Toplam', '', o, true).map(h => Object.assign(h, { fillColor: K.zemin }))
+              ]
+            },
+            layout: cizgili
+          });
+        }
+
+        // Uygunsuzluklar
+        govde.push(B('Yazılan Uygunsuzluklar'));
+        if (!R.hatalar.length) govde.push(kayitYok(`Bu ${v.donem.birim} ${R.rolAd.toLocaleLowerCase('tr-TR')} maddelerinde uygunsuzluk yok.`));
+        else {
+          govde.push(aciklama('Maddeler, uygunsuzluk çıktığı makine sayısına göre sıralı. Oran: maddenin kontrol edildiği (EVET/HAYIR) makineler içinde HAYIR payı.'));
+          govde.push({
+            table: {
+              headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: [44, '*', 34, 34, 176],
+              body: [
+                [bas('KOD'), bas('MADDE'), bas('MAKİNE', 'right'), bas('ORAN', 'right'), bas('MAKİNELER VE NOTLAR')],
+                ...R.hatalar.map(h => [
+                  hucre(h.kod, { bold: true, color: K.koyu }),
+                  { stack: [hucre(h.aciklama || '—', { bold: true }), h.grup ? hucre(h.grup, { fontSize: 7, color: K.soluk }) : {}, h.giderilen ? hucre(gidMetni(h), { fontSize: 7, bold: true, color: K.evetY, margin: [0, 1, 0, 0] }) : {}] },
+                  sag(h.sayi, { bold: true, color: h.sayi > 1 ? K.kirmizi : K.metin }),
+                  sag(yz(h.oran)),
+                  {
+                    stack: [
+                      { text: makineListesi(h.makineler), fontSize: 7.5 },
+                      h.notlar.length ? hucre(h.notlar.map(n => tirnak(n.metin) + (n.n > 1 ? ' (' + n.n + ' kez)' : '')).join(', '), { fontSize: 7.5, color: K.ikincil, italics: true, margin: [0, 1, 0, 0] }) : {}
+                    ]
+                  }
+                ])
+              ]
+            },
+            layout: cizgili
+          });
+        }
+
+        // Model bazında (birden fazla model varsa)
+        if (R.modeller.length > 1) {
+          govde.push(B('Model Bazında'));
+          govde.push({
+            table: {
+              headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: ['*', 48, 84, 64, 62],
+              body: [
+                [bas('MODEL'), bas('MAKİNE', 'right'), bas('HATASIZ MAKİNE', 'right'), bas('UYGUNSUZLUK', 'right'), bas('MAKİNE BAŞINA', 'right')],
+                ...R.modeller.map(m => [
+                  hucre(m.ad, { bold: true }), sag(m.makine), sag(`${m.hatasiz} (${yz(m.hatasizOran)})`),
+                  sag(m.hata, { bold: !!m.hata, color: m.hata ? K.kirmizi : K.metin }), sag(sayi(m.hataOrt))
+                ])
+              ]
+            },
+            layout: cizgili
+          });
+        }
+
+        // Makineler
+        govde.push(B('Makineler'));
+        const linkVar = R.makineler.some(m => m.link);
+        govde.push(aciklama(`${R.rolAd} olarak çalışılan makineler, kontrol tarihine göre.` + (linkVar ? ' Seri numarası ve PDF bağlantısı makinenin kalite raporunu açar.' : '') +
+          (o.giderilen ? ' Uygunsuzluk sütunu sonradan giderilenleri de sayar.' : '')));
+        govde.push({
+          table: {
+            headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: linkVar ? [50, 70, 122, '*', 30] : [50, 80, 128, '*'],
+            body: [
+              [bas('TARİH'), bas('MODEL'), bas('SERİ NO'), bas('UYGUNSUZLUK'), ...(linkVar ? [bas('RAPOR', 'center')] : [])],
+              ...R.makineler.map(m => [
+                hucre(m.tarih), hucre(m.model),
+                hucre(m.seri, Object.assign({ bold: true }, m.link ? { link: m.link } : {})),
+                m.hata
+                  ? { text: [{ text: m.hata + '  ', bold: true, color: K.kirmizi }, { text: T(m.kodlar.join(', ')), color: K.ikincil }, ...(m.giderilen ? [{ text: m.giderilen === m.hata ? '  · giderildi' : `  · ${m.giderilen} giderildi`, color: K.evetY, bold: true }] : [])], fontSize: 8 }
+                  : hucre('Hatasız', { color: K.evetY, bold: true }),
+                ...(linkVar ? [m.link ? { text: 'PDF', link: m.link, fontSize: 7.5, bold: true, color: K.kirmizi, decoration: 'underline', alignment: 'center' } : hucre('—', { alignment: 'center', color: K.soluk })] : [])
+              ])
+            ]
+          },
+          layout: cizgili
+        });
+      });
+      galeri();
+      govde.push(bolum('Nasıl Hesaplandı'));
+      govde.push({ text: NASIL, fontSize: 8, color: K.ikincil, lineHeight: 1.25 });
+    } else {
+      // ── Personel özeti ──
+      const g = v.genel, p = v.onceki;
+      const once = deger => p ? oncekiAd + ': ' + deger : oncekiAd + ' kayıt yok';
+      govde.push(kutucuklar([
+        { ad: 'Kontrol edilen makine', deger: String(g.makine), renk: K.ikincil, fark: p && fark(g.makine, p.makine, 0), once: once(p && p.makine) },
+        { ad: 'Uygunsuzluk', deger: String(g.hata), renk: K.kirmizi, fark: p && fark(g.hata, p.hata, -1), once: once(p && p.hata) },
+        { ad: 'Kaynakçılara yazılan', deger: String(g.K), renk: KX_ROLLER.K.renk, fark: p && fark(g.K, p.K, -1), once: once(p && p.K) },
+        { ad: 'Montajcılara yazılan', deger: String(g.M), renk: KX_ROLLER.M.renk, fark: p && fark(g.M, p.M, -1), once: once(p && p.M) },
+        { ad: 'Hatasız makine oranı', deger: yz(g.hatasizOran), renk: K.evet, fark: p && fark(g.hatasizOran, p.hatasizOran, 1, 'puan'), once: once(p && yz(p.hatasizOran)) }
+      ]));
+      const pay = n => g.hata ? '%' + sayi(Math.round(n / g.hata * 1000) / 10) : '—';
+      govde.push(g.hata
+        ? sonucKutusu(false, `${g.makine - g.hatasiz} makinede toplam ${g.hata} uygunsuzluk`, [
+          `Dağılım: kaynakçılar ${g.K} (${pay(g.K)}) · montajcılar ${g.M} (${pay(g.M)})` + (g.yazilmayan ? ` · kişiye yazılmayan ${g.yazilmayan}` : ''),
+          g.bilinmeyen ? { text: `${g.bilinmeyen} uygunsuzlukta sorumlu personel formda belirtilmemiş (boş ya da “Bilinmiyor”); bunlar kişilere yazılmadı.`, color: K.bosY } : null,
+          gidCumle(g.giderilen, g.hata, 'Uygunsuzlukların')
+        ])
+        : sonucKutusu(true, 'Uygunsuzluk yok', [`${g.makine} makinenin hepsi hatasız`]));
+
+      govde.push(bolum('Personel'));
+      govde.push(aciklama('Hatasız makine: o personele hiç uygunsuzluk yazılmayan makine. Liste makine başına uygunsuzluğa göre sıralı (en azdan en çoğa). ' +
+        `Önceki ${v.donem.birim} sütunu aynı kişinin bir önceki dönemdeki makine başına uygunsuzluğudur.`));
+      v.roller.forEach(R => {
+        govde.push(altBaslik(R.cogul, R.kisiler.length ? `${R.kisiler.length} kişi · ${R.ekip.makine} makine · ${R.ekip.hata} uygunsuzluk` : null, KX_ROLLER[R.rol].renk));
+        if (!R.kisiler.length) { govde.push(kayitYok(`Bu ${v.donem.birim} formlarda ${R.rolAd.toLocaleLowerCase('tr-TR')} adı yok.`)); return; }
+        const satir = (ad, o, onc, enSik, kalin) => [
+          hucre(ad, { bold: true }), sag(o.makine, { bold: kalin }), sag(`${o.hatasiz} (${yz(o.hatasizOran)})`, { bold: kalin }),
+          sag(o.hata, { bold: true, color: o.hata ? K.kirmizi : K.metin }), sag(sayi(o.hataOrt), { bold: kalin }),
+          sag(onc ? sayi(onc.hataOrt) : '—', { color: K.ikincil }),
+          enSik ? hucre(`${enSik.kod} ${_prKisalt(enSik.aciklama, 34)} (${enSik.sayi})`, { fontSize: 7.5, color: K.ikincil }) : hucre('—', { color: K.soluk })
+        ];
+        govde.push({
+          table: {
+            headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: [96, 36, 64, 52, 46, 46, '*'],
+            body: [
+              [bas('PERSONEL'), bas('MAKİNE', 'right'), bas('HATASIZ', 'right'), bas('UYGUNSUZLUK', 'right'), bas('MAKİNE BAŞINA', 'right'), bas('ÖNCEKİ', 'right'), bas('EN SIK UYGUNSUZLUK')],
+              ...R.kisiler.map(k => satir(k.ad, k.ozet, k.onceki, k.enSik, false)),
+              satir('Ekip', R.ekip, R.onceki, null, true).map(h => Object.assign(h, { fillColor: K.zemin }))
+            ]
+          },
+          layout: cizgili
+        });
+      });
+
+      if (v.altlar.length > 1) {
+        govde.push(bolum(v.donem.tur === 'ay' ? 'Haftalık Gelişim' : 'Aylık Gelişim'));
+        govde.push(aciklama(`Her sütun bir ${v.donem.altAd.toLocaleLowerCase('tr-TR')}: kontrol edilen makine sayısı; kırmızı bölüm en az bir uygunsuzluğu olan makineler.`));
+        govde.push({ unbreakable: true, stack: [grafik(v.altlar), grafikAciklama('Uygunsuzluğu olan makine', 'Hatasız makine')] });
+        govde.push({
+          table: {
+            headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: ['*', 78, 44, 84, 64, 64],
+            body: [
+              [bas(v.donem.altAd.toLocaleUpperCase('tr-TR')), bas('TARİH'), bas('MAKİNE', 'right'), bas('HATASIZ MAKİNE', 'right'), bas('KAYNAKÇI', 'right'), bas('MONTAJCI', 'right')],
+              ...v.altlar.map(a => [
+                hucre(a.ad, { bold: true }), hucre(a.aralik, { color: K.ikincil }), sag(a.makine),
+                sag(a.makine ? `${a.makine - a.hatali} (${yz(a.hatasizOran)})` : '—'),
+                sag(a.K, { color: a.K ? K.kirmizi : K.metin, bold: !!a.K }), sag(a.M, { color: a.M ? K.mavi : K.metin, bold: !!a.M })
+              ]),
+              [hucre('Toplam', { bold: true }), hucre(''), sag(g.makine, { bold: true }), sag(`${g.hatasiz} (${yz(g.hatasizOran)})`, { bold: true }), sag(g.K, { bold: true }), sag(g.M, { bold: true })].map(h => Object.assign(h, { fillColor: K.zemin }))
+            ]
+          },
+          layout: cizgili
+        });
+      }
+
+      govde.push(bolum('Sık Uygunsuzluklar'));
+      govde.push(aciklama('Her rolde en sık uygunsuzluk çıkan maddeler (en çok 10). Oran: maddenin kontrol edildiği makineler içinde HAYIR payı. Personel sütununda kimde kaç makinede çıktığı yazar.'));
+      v.roller.forEach(R => {
+        govde.push(altBaslik(R.cogul, R.hataSayisi > R.hatalar.length ? `${R.hataSayisi} maddenin en sık ${R.hatalar.length} tanesi` : null, KX_ROLLER[R.rol].renk));
+        if (!R.hatalar.length) { govde.push(kayitYok('Uygunsuzluk yok.')); return; }
+        govde.push({
+          table: {
+            headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: [44, '*', 36, 36, 150],
+            body: [
+              [bas('KOD'), bas('MADDE'), bas('MAKİNE', 'right'), bas('ORAN', 'right'), bas('PERSONEL')],
+              ...R.hatalar.map(h => [
+                hucre(h.kod, { bold: true, color: K.koyu }),
+                { stack: [hucre(h.aciklama || '—', { bold: true }), h.grup ? hucre(h.grup, { fontSize: 7, color: K.soluk }) : {}, h.giderilen ? hucre(gidMetni(h), { fontSize: 7, bold: true, color: K.evetY, margin: [0, 1, 0, 0] }) : {}] },
+                sag(h.sayi, { bold: true, color: h.sayi > 1 ? K.kirmizi : K.metin }), sag(yz(h.oran)),
+                hucre(h.kisiler.map(x => x.ad + (x.n > 1 ? ' (' + x.n + ')' : '')).join(', '), { fontSize: 7.5, color: K.ikincil })
+              ])
+            ]
+          },
+          layout: cizgili
+        });
+      });
+      govde.push(bolum('Nasıl Hesaplandı'));
+      govde.push({ text: NASIL + ' Sorumlu personeli formda boş ya da “Bilinmiyor” olan uygunsuzluklar kişilere yazılmaz, yalnızca toplamlarda görünür.', fontSize: 8, color: K.ikincil, lineHeight: 1.25 });
+    }
+
+    // Fotoğraflar: 3'lü sıralar; her sıra (fotoğraf + altyazı) bölünmeden aynı sayfada
+    function galeri() {
+      const liste = (v.fotolar || []).filter(f => images[f.anahtar]);
+      if (!liste.length) return;
+      govde.push(bolum('Uygunsuzlukların Fotoğrafları'));
+      govde.push(aciklama('Her maddeden önce birer fotoğraf, en yeni makineden başlayarak (en çok 9). Fotoğrafların tamamı makinelerin kalite raporlarında.'));
+      const fw = (G - 2 * 8) / 3, fh = Math.round(fw * 0.75);
+      for (let i = 0; i < liste.length; i += 3) {
+        const s = liste.slice(i, i + 3);
+        govde.push({
+          unbreakable: true, margin: [0, 0, 0, 10],
+          stack: [{
+            table: {
+              widths: [fw, fw, fw], heights: [fh, 'auto'],
+              body: [
+                [0, 1, 2].map(j => s[j] ? { image: s[j].anahtar, fit: [fw, fh], alignment: 'center' } : { text: '' }),
+                [0, 1, 2].map(j => s[j] ? {
+                  margin: [0, 4, 0, 0],
+                  stack: [
+                    { text: [{ text: T(s[j].kod) + '  ', color: K.koyu }, { text: T(s[j].aciklama || '—') }], fontSize: 7.5, bold: true, color: K.metin },
+                    { text: [T(s[j].makine) + ' · ' + s[j].tarih, ...(s[j].giderildi ? [{ text: ' · giderildi', color: K.evetY, bold: true }] : [])], fontSize: 6.8, color: K.ikincil, margin: [0, 1.5, 0, 0] },
+                    s[j].not ? { text: tirnak(s[j].not), fontSize: 6.8, italics: true, color: K.ikincil, margin: [0, 1.5, 0, 0] } : { text: '' }
+                  ]
+                } : { text: '' })
+              ]
+            },
+            layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: c => c ? 4 : 0, paddingRight: c => c < 2 ? 4 : 0, paddingTop: () => 0, paddingBottom: () => 0 }
+          }]
+        });
+      }
+    }
+
+    // 1. sayfanın üst bandı
+    const BANT = 176;
+    // Kişi: "Kaynakçı · Kasım 2026 · Aylık rapor" — ay dışındaki dönemlerde tarih aralığı da yazılır
+    const donemMetni = v.donem.tur === 'ay' ? v.donem.ad : v.donem.ad + ' (' + v.donem.aralik + ')';
+    const altYazi = v.tip === 'kisi'
+      ? v.kisi.roller.map(r => KX_ROLLER[r].ad).join(' ve ') + ' · ' + donemMetni + ' · ' + v.donem.turAd + ' rapor'
+      : v.donem.turAd + ' rapor · ' + v.donem.aralik;
+    const bant = [
+      { svg: kxDolfinSvg('#ffffff'), width: 150, absolutePosition: { x: 36, y: 34 } },
+      { text: 'ENDÜSTRİYEL YIKAMA MAKİNELERİ', fontSize: 7, bold: true, color: '#ffffff', characterSpacing: 2, absolutePosition: { x: 37, y: 72 } },
+      {
+        absolutePosition: { x: 36, y: 98 },
+        stack: [
+          { text: v.baslik, fontSize: 10, bold: true, color: '#ffffff', characterSpacing: 2.4 },
+          { text: T(v.tip === 'kisi' ? v.kisi.ad : v.donem.ad), fontSize: 26, bold: true, color: '#ffffff', margin: [0, 5, 0, 0], lineHeight: 1 },
+          { text: T(altYazi), fontSize: 10, color: '#ffffff', margin: [0, 6, 0, 0] }
+        ]
+      },
+      { text: ' ', fontSize: 1, margin: [0, BANT - 62 + 12, 0, 0] } // içerik bandın altından başlar
+    ];
+    return {
+      pageSize: 'A4',
+      pageMargins: [36, 62, 36, 42],
+      info: { title: v.ustYazi, author: 'DOLFIN', subject: v.ustYazi, creator: 'KaliteX', producer: 'KaliteX' },
+      defaultStyle: { font: 'Roboto', fontSize: 8.5, lineHeight: 1.12, color: K.metin },
+      images,
+      background: sayfa => sayfa === 1 ? {
+        stack: [{
+          absolutePosition: { x: 0, y: 0 }, width: 595.28,
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" width="595.28" height="${BANT + 3}" viewBox="0 0 595.28 ${BANT + 3}">
+            <rect width="595.28" height="${BANT + 3}" fill="${K.derin}"/><rect width="595.28" height="${BANT}" fill="${K.kirmizi}"/>
+            <g fill="none" stroke="#ffffff" stroke-width="1.1" stroke-opacity="0.13"><circle cx="560" cy="28" r="70"/><circle cx="560" cy="28" r="122"/><circle cx="560" cy="28" r="178"/></g>
+          </svg>`
+        }]
+      } : null,
+      header: sayfa => sayfa === 1 ? null : {
+        margin: [36, 20, 36, 0],
+        stack: [
+          { columns: [{ svg: kxDolfinSvg(K.kirmizi), width: 66 }, { width: '*', alignment: 'right', fontSize: 7.5, color: K.soluk, margin: [0, 3, 0, 0], text: T(v.ustYazi) }] },
+          { canvas: [{ type: 'rect', x: 0, y: 5, w: G, h: 1.2, color: K.kirmizi }] }
+        ]
+      },
+      footer: (sayfa, toplam) => {
+        bilgi.sayfa = toplam;
+        return {
+          margin: [36, 12, 36, 0],
+          columns: [
+            { text: 'KaliteX · ' + v.olusturma + ' tarihinde oluşturuldu', fontSize: 7, color: K.soluk },
+            { text: 'Sayfa ' + sayfa + ' / ' + toplam, fontSize: 7, color: K.soluk, alignment: 'right' }
+          ]
+        };
+      },
+      content: [...bant, ...govde]
+    };
+  }
+
+  // Rapordaki fotoğraf: uzun kenar en çok 1000 px (üçlü galeride yeterli, dosya küçük kalır)
+  async function _prGorsel(meta) {
+    const blob = await kxPhotoBlob(meta);
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('bozuk')); i.src = url; });
+      const o = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * o));
+      c.height = Math.max(1, Math.round(img.naturalHeight * o));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.8);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  // Sayfa sonunda altında içerik kalmadan duran başlığın kimliği (yoksa null). kxRaporYetimBaslik'ten farkı:
+  // başlığın altındaki açıklama satırları da başlıktan sayılır; çizim, tablo zemini ve görseller içerik sayılır.
+  function _prYetim(sayfalar) {
+    const baslik = o => o.tur === 'line' && /^kx[ab]-/.test(o.oge.id || '');
+    const aciklamaSatiri = o => o.tur === 'line' && ((o.oge.inlines || [])[0] || {}).characterSpacing === _PR_ACIKLAMA;
+    for (const sf of sayfalar) {
+      const ogeler = (sf.items || []).map(it => ({ tur: it.type, oge: it.item || {}, y: it.item ? (it.item.y != null ? it.item.y : it.item.y1) : null }))
+        .filter(o => typeof o.y === 'number' && o.y >= 60 && o.y < 800) // üst bilgi ve alt bilgi hariç
+        .sort((a, b) => a.y - b.y);
+      let i = ogeler.length;
+      while (i > 0 && (baslik(ogeler[i - 1]) || aciklamaSatiri(ogeler[i - 1]))) i--;
+      if (i === 0 || i === ogeler.length) continue;
+      const ilk = ogeler.slice(i).find(baslik);
+      if (ilk) return ilk.oge.id;
+    }
+    return null;
+  }
+  // veri → PDF; fotoğraflar yüklenir, sayfa sonunda yalnız kalan başlık sonraki sayfaya alınır
+  async function kxPrPdf(veri, ilerle) {
+    if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('PDF kütüphanesi yüklenemedi.');
+    const isler = veri.fotolar || [], images = {};
+    let i = 0, biten = 0, eksik = 0;
+    const isci = async () => {
+      while (i < isler.length) {
+        const f = isler[i++];
+        try { images[f.anahtar] = await _prGorsel(f.meta); } catch (e) { eksik++; f.hata = kxRaporFotoHata(e); }
+        biten++;
+        if (ilerle) ilerle(biten, isler.length);
+      }
+    };
+    await Promise.all([isci(), isci(), isci(), isci()]);
+    const kir = new Set();
+    for (let tur = 0; tur < 12; tur++) {
+      const belge = await kxPdfCalistir(bitti => window.pdfMake.createPdf(kxPrPdfTanim(veri, images, kir, {}))._createDoc({}, bitti));
+      const yetim = _prYetim(belge._pdfMakePages || []);
+      if (!yetim || kir.has(yetim)) break;
+      kir.add(yetim);
+    }
+    const bilgi = {};
+    const blob = await kxPdfCalistir(bitti => window.pdfMake.createPdf(kxPrPdfTanim(veri, images, kir, bilgi)).getBlob(bitti));
+    return { blob, sayfa: bilgi.sayfa || 0, foto: Object.keys(images).length, eksikFoto: eksik };
+  }
+
+  // ── Uygulamada personel raporu: dönem ve kişi seçimi → PDF → aç / indir / paylaş ──
+  let _kxPr = { tur: 'ay', gun: null, kisi: '*' };
+  let _kxPrUretiliyor = false;
+  const _prFormlarAl = () => (window._rpForms && window._rpForms.length) ? window._rpForms : kfGetForms();
+  // Formu olan dönemler, en yeniden eskiye (devam eden dönem işaretli)
+  function kxPrDonemler(formlar, tur) {
+    const bugun = kxTrGun(Date.now()), m = new Map();
+    formlar.forEach(f => {
+      const g = kxTrGun(f.savedAt || f.updatedAt);
+      if (!g) return;
+      const d = kxPrDonem(tur, g);
+      if (!m.has(d.bas)) m.set(d.bas, Object.assign(d, { n: 0, devam: d.son >= bugun }));
+      m.get(d.bas).n++;
+    });
+    return [...m.values()].sort((a, b) => b.bas.localeCompare(a.bas));
+  }
+  // kisi: personel anahtarı; boş → personel özeti
+  function kxPrSecim(kisi) {
+    if (!_prFormlarAl().length) { kfToast('Kayıtlı form yok.'); return; }
+    _kxPr.kisi = kisi ? kxKisiAnahtar(kisi) || '*' : '*';
+    kxPrSecimCiz();
+  }
+  function kxPrSec(alan, deger) {
+    _kxPr[alan] = deger;
+    if (alan === 'tur') _kxPr.gun = null;
+    kxPrSecimCiz();
+  }
+  function kxPrSecimCiz() {
+    const esc = kfHEsc, formlar = _prFormlarAl();
+    const donemler = kxPrDonemler(formlar, _kxPr.tur);
+    if (!donemler.some(d => d.bas === _kxPr.gun)) {
+      // varsayılan: son biten dönem; yoksa devam eden
+      _kxPr.gun = (donemler.find(d => !d.devam) || donemler[0] || {}).bas || null;
+    }
+    const d = donemler.find(x => x.bas === _kxPr.gun);
+    const kisiler = d ? kxPrKisiler(_prListe(formlar, d.bas, d.son)) : [];
+    const secili = kisiler.find(k => k.anahtar === _kxPr.kisi);
+    const yok = _kxPr.kisi !== '*' && !secili;
+    kxModal(`
+      <div class="kxm-t">📄 Personel raporu</div>
+      <div class="kxm-s">Seçilen dönemin formlarından PDF hazırlanır. Her uygunsuzluk maddenin sorumlusuna yazılır (Ayarlar → Hata sorumluluğu).</div>
+      <div class="pr-turler">${Object.entries(KX_PR_TURLER).map(([t, x]) => `<button type="button" class="pr-tur${t === _kxPr.tur ? ' on' : ''}" onclick="kxPrSec('tur','${t}')">${x.ad}</button>`).join('')}</div>
+      <label class="kxm-l">Dönem</label>
+      <select class="kxm-i" onchange="kxPrSec('gun',this.value)">${donemler.map(x => `<option value="${x.bas}"${x.bas === _kxPr.gun ? ' selected' : ''}>${esc(x.ad)} · ${x.n} makine${x.devam ? ' · devam ediyor' : ''}</option>`).join('')}</select>
+      <label class="kxm-l">Rapor</label>
+      <select class="kxm-i" onchange="kxPrSec('kisi',this.value)">
+        <option value="*"${_kxPr.kisi === '*' ? ' selected' : ''}>Personel özeti (herkes)</option>
+        ${kisiler.map(k => `<option value="${esc(k.anahtar)}"${k.anahtar === _kxPr.kisi ? ' selected' : ''}>${esc(k.ad)} · ${k.roller.map(r => KX_ROLLER[r].ad).join(' + ')}</option>`).join('')}
+        ${yok ? `<option value="${esc(_kxPr.kisi)}" selected disabled>${esc(_kxPr.kisi)} · bu dönemde formu yok</option>` : ''}
+      </select>
+      ${d && d.devam ? `<div class="kxr-not"><span>Bu dönem henüz bitmedi: rapor bugüne kadarki formlarla hazırlanır.</span></div>` : ''}
+      ${yok ? `<div class="kxr-not kxr-not-kritik"><span>Seçilen kişinin bu dönemde formu yok. Başka bir dönem ya da kişi seçin.</span></div>` : ''}
+      <div class="kxm-btns">
+        <button type="button" class="kxm-cancel" onclick="kxModalClose()">Vazgeç</button>
+        <button type="button" class="kxm-ok" onclick="kxPrBaslat()"${!d || yok ? ' disabled style="opacity:.45;cursor:not-allowed;"' : ''}>PDF hazırla</button>
+      </div>`);
+  }
+  function kxPrBaslat() {
+    if (_kxPrUretiliyor || !_kxPr.gun) return;
+    let veri;
+    try {
+      const d = kxPrDonem(_kxPr.tur, _kxPr.gun), formlar = _prFormlarAl();
+      veri = _kxPr.kisi === '*' ? kxPrOzetVeri(formlar, d) : kxPrKisiVeri(formlar, d, _kxPr.kisi);
+    } catch (e) { kfToast('⚠️ ' + ((e && e.message) || e)); return; }
+    const devam = () => kxPrUret(veri);
+    // Drive arşivindeki fotoğraflar için Google izni tıklama anında istenir
+    if (navigator.onLine && veri.fotolar.some(f => f.meta && f.meta.loc === 'drive') && !_kxDriveTokenExport && window.google && window.google.accounts) {
+      kxRequestDriveToken(devam, 'export');
+      return;
+    }
+    devam();
+  }
+  async function kxPrUret(veri) {
+    if (_kxPrUretiliyor) return;
+    _kxPrUretiliyor = true;
+    const adim = (metin, oran) => {
+      const m = document.getElementById('kxr-adim'), b = document.getElementById('kxr-bar-i');
+      if (m) m.textContent = metin;
+      if (b) b.style.width = Math.round(oran * 100) + '%';
+    };
+    kxModal(`<div class="kxm-t">Personel raporu hazırlanıyor…</div><div id="kxr-adim" class="kxm-s" style="margin-bottom:0;">Başlıyor…</div><div class="kxr-bar"><i id="kxr-bar-i"></i></div>`);
+    try {
+      adim('Rapor kütüphanesi yükleniyor…', 0.05);
+      await kxScriptYukle(KX_RAPOR_JS.pdfmake);
+      await kxScriptYukle(KX_RAPOR_JS.fontlar);
+      adim(veri.fotolar.length ? 'Fotoğraflar hazırlanıyor…' : 'Sayfalar diziliyor…', 0.15);
+      const r = await kxPrPdf(veri, (i, n) => adim('Fotoğraflar hazırlanıyor (' + i + '/' + n + ')…', 0.15 + 0.6 * i / n));
+      adim('Tamamlanıyor…', 1);
+      const ad = kxSafeName(veri.tip === 'kisi'
+        ? 'DOLFIN Personel Raporu - ' + veri.kisi.ad + ' - ' + veri.donem.dosyaAd
+        : 'DOLFIN Personel Özeti - ' + veri.donem.dosyaAd) + '.pdf';
+      _kxPr.dosya = new File([r.blob], ad, { type: 'application/pdf' });
+      kxPrHazir(r.sayfa, veri.fotolar.filter(f => f.hata));
+    } catch (e) {
+      console.error('[KaliteX] Personel raporu:', e);
+      kxModal(`<div class="kxm-t">⚠️ Rapor oluşturulamadı</div><div class="kxm-s">${kfHEsc((e && e.message) || String(e))}</div>
+        <div class="kxm-btns"><button type="button" class="kxm-cancel" onclick="kxModalClose()">Kapat</button><button type="button" class="kxm-ok" onclick="kxPrBaslat()">Tekrar dene</button></div>`);
+    } finally {
+      _kxPrUretiliyor = false;
+    }
+  }
+  function kxPrHazir(sayfa, eksik) {
+    const file = _kxPr.dosya, esc = kfHEsc;
+    const kb = file.size / 1024;
+    const boyut = kb < 1024 ? Math.round(kb) + ' KB' : (kb / 1024).toFixed(1).replace('.', ',') + ' MB';
+    const paylasilir = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const dokunmatik = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+    if (!dokunmatik) kxDosyaIndir(file);
+    kxModal(`
+      <div class="kxm-t">✓ Personel raporu hazır${dokunmatik ? '' : ' ve indirildi'}</div>
+      <div class="kxm-s">${esc(file.name)}<br>${boyut}${sayfa ? ' · ' + sayfa + ' sayfa' : ''}</div>
+      ${eksik.length ? `<div class="kxr-not kxr-not-kritik"><span><b>${eksik.length} fotoğraf rapora eklenemedi</b> (${esc([...new Set(eksik.map(f => f.hata))].join(', '))}).</span><button type="button" class="kxr-kaydet" onclick="kxPrBaslat()">Tekrar dene</button></div>` : ''}
+      <div class="kxm-choices" style="margin-top:10px;">
+        <button type="button" class="kxm-choice" onclick="kxPrAc()"><span>👁️</span><b>Aç / Yazdır</b><small>Yeni sekmede görüntüle</small></button>
+        <button type="button" class="kxm-choice" onclick="kxDosyaIndir(_kxPr.dosya)"><span>⬇️</span><b>${dokunmatik ? 'İndir' : 'Tekrar indir'}</b><small>Dosya olarak kaydet</small></button>
+        ${paylasilir ? `<button type="button" class="kxm-choice" onclick="kxPrPaylas()"><span>📤</span><b>Paylaş</b><small>WhatsApp, e-posta…</small></button>` : ''}
+      </div>
+      <div class="kxm-btns">
+        <button type="button" class="kxm-cancel" onclick="kxPrSecimCiz()">Başka rapor</button>
+        <button type="button" class="kxm-ok" onclick="kxModalClose()">Kapat</button>
+      </div>`);
+  }
+  function kxPrAc() {
+    const url = URL.createObjectURL(_kxPr.dosya);
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+  }
+  async function kxPrPaylas() {
+    const file = _kxPr.dosya;
+    try {
+      await navigator.share({ files: [file], title: file.name.replace(/\.[^.]+$/, ''), text: 'Personel kalite raporu' });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      kfToast('Paylaşılamadı: ' + ((e && e.message) || e) + ' — İndir ile deneyin');
+    }
+  }
+
+  // ── Ayarlar → Hata sorumluluğu: seri seç, maddenin sorumlusunu tek dokunuşla değiştir ──
+  const _axSor = { seri: 'LYM', filtre: '', ara: '' };
+  let _axSorZaman = null;
+  const _axSorSeriAdi = s => s === KX_SERI_DIGER ? 'Diğer projeler' : s;
+  // Seriye (modellerine ya da seriye bağlanan projelere) atanmış EVET/HAYIR maddeleri, koda göre
+  function axSorMaddeler(seri) {
+    const sat = new Set();
+    KH_MODELS.filter(m => m.series === seri).forEach(m => Object.keys(KH.assignments[m.id] || {}).forEach(i => sat.add(+i)));
+    (PH_PROJECTS || []).forEach(p => {
+      if (kxFormSeri({ modelId: 'proje:' + p.id, modelLabel: p.label }) !== seri) return;
+      Object.keys(PH.assignments[p.id] || {}).forEach(i => sat.add(+i));
+    });
+    const m = new Map();
+    sat.forEach(i => {
+      const r = KH.paramData[i];
+      if (!r || !r[0] || String(r[1] || '').toUpperCase().trim() !== 'T') return;
+      const kod = String(r[0]).trim();
+      if (!m.has(kod)) m.set(kod, { kod, aciklama: String(r[4] || '').trim(), grup: String(r[5] || '').trim() || 'Grupsuz' });
+    });
+    return [...m.values()].sort((a, b) => a.kod.localeCompare(b.kod, 'tr', { numeric: true }));
+  }
+  function axSorSeriler() {
+    const l = KX_SERILER.filter(s => axSorMaddeler(s).length);
+    if ((PH_PROJECTS || []).some(p => kxFormSeri({ modelId: 'proje:' + p.id, modelLabel: p.label }) === KX_SERI_DIGER)) l.push(KX_SERI_DIGER);
+    return l;
+  }
+  function axSorSay(seri) {
+    const c = { K: 0, M: 0, '-': 0, degisen: 0 };
+    axSorMaddeler(seri).forEach(x => {
+      const r = kxSorumlu(seri, x.kod);
+      c[r]++;
+      if (r !== kxSorumluVarsayilan(seri, x.kod)) c.degisen++;
+    });
+    return c;
+  }
+  function axSorCiz() {
+    const kutu = document.getElementById('ax-sor-ic');
+    if (!kutu) return;
+    if (!KH.paramData || !KH.paramData.some(r => r && r[0])) {
+      kutu.innerHTML = '<div class="ax-muted">Madde havuzu yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yenileyin.</div>';
+      return;
+    }
+    const seriler = axSorSeriler();
+    if (!seriler.includes(_axSor.seri)) _axSor.seri = seriler[0] || 'LYM';
+    kutu.innerHTML = `
+      <div id="sr-seriler" class="sr-seriler"></div>
+      <div class="sr-arac">
+        <input id="sr-ara" class="ax-inp sr-ara" type="search" placeholder="Kod, madde ya da grup ara…" value="${kfHEsc(_axSor.ara)}" oninput="axSorAra(this.value)">
+        <div class="sr-filtre" id="sr-filtre"></div>
+      </div>
+      <div id="sr-liste" class="sr-liste"></div>`;
+    axSorCipCiz();
+    axSorListeCiz();
+  }
+  function axSorCipCiz() {
+    const el = document.getElementById('sr-seriler');
+    if (!el) return;
+    el.innerHTML = axSorSeriler().map(s => {
+      const c = axSorSay(s);
+      return `<button type="button" class="sr-seri${s === _axSor.seri ? ' on' : ''}" onclick="axSorSeri('${s}')" title="${c.K} madde kaynakçıya, ${c.M} madde montajcıya${c['-'] ? ', ' + c['-'] + ' madde kimseye' : ''} yazılır">${_axSorSeriAdi(s)}<small>${c.K} kaynak</small>${c.degisen ? '<i title="Varsayılandan farklı"></i>' : ''}</button>`;
+    }).join('');
+  }
+  function axSorListeCiz() {
+    const liste = document.getElementById('sr-liste'), filtre = document.getElementById('sr-filtre');
+    if (!liste || !filtre) return;
+    const esc = kfHEsc, ed = isEditor(), seri = _axSor.seri;
+    const tum = axSorMaddeler(seri).map(x => Object.assign(x, { rol: kxSorumlu(seri, x.kod), vars: kxSorumluVarsayilan(seri, x.kod) }));
+    const c = { '': tum.length, K: 0, M: 0, '-': 0 };
+    let degisen = 0;
+    tum.forEach(x => { c[x.rol]++; if (x.rol !== x.vars) degisen++; });
+    const q = _axSor.ara.trim().toLocaleUpperCase('tr-TR');
+    const gor = tum.filter(x => (!_axSor.filtre || x.rol === _axSor.filtre) &&
+      (!q || [x.kod, x.aciklama, x.grup].some(t => t.toLocaleUpperCase('tr-TR').includes(q))));
+    filtre.innerHTML = [['', 'Tümü'], ['K', 'Kaynakçı'], ['M', 'Montajcı'], ['-', 'Kişiye yazılmaz']]
+      .filter(([k]) => k !== '-' || c['-'] || _axSor.filtre === '-')
+      .map(([k, ad]) => `<button type="button" class="sr-f${_axSor.filtre === k ? ' on' : ''}" onclick="axSorFiltre('${k}')">${ad} <b>${c[k]}</b></button>`).join('') +
+      (degisen && ed ? `<button type="button" class="sr-sifirla" onclick="axSorSifirla()">↺ Varsayılana döndür (${degisen})</button>` : '');
+    const ust = liste.scrollTop;
+    if (!gor.length) {
+      liste.innerHTML = `<div class="ax-muted" style="padding:14px 12px;">${tum.length ? 'Bu filtrede madde yok.' : 'Bu serinin modellerine atanmış EVET/HAYIR maddesi yok.'}</div>`;
+      return;
+    }
+    let grup = null, html = '';
+    gor.forEach(x => {
+      if (x.grup !== grup) { grup = x.grup; html += `<div class="sr-grup">${esc(grup)}</div>`; }
+      const degisti = x.rol !== x.vars;
+      const sec = ed
+        ? `<span class="sr-seg">${[['K', 'Kaynak'], ['M', 'Montaj'], ['-', '—']].map(([r, ad]) =>
+          `<button type="button" class="${x.rol === r ? 'on sr-' + (r === '-' ? 'y' : r) : ''}" onclick="axSorDegis('${esc(x.kod)}','${r}')"${r === '-' ? ' title="Kişiye yazılmaz"' : ''}>${ad}</button>`).join('')}</span>`
+        : `<span class="sr-rozet sr-${x.rol === '-' ? 'y' : x.rol}">${x.rol === 'K' ? 'Kaynakçı' : x.rol === 'M' ? 'Montajcı' : 'Kişiye yazılmaz'}</span>`;
+      html += `<div class="sr-row${degisti ? ' sr-degisti' : ''}"><span class="sr-kod">${esc(x.kod)}</span><span class="sr-ac">${esc(x.aciklama)}${degisti ? `<small>Varsayılan: ${x.vars === 'K' ? 'kaynakçı' : 'montajcı'}</small>` : ''}</span>${sec}</div>`;
+    });
+    liste.innerHTML = html;
+    liste.scrollTop = ust; // dokunulan satır yerinde kalsın
+  }
+  function axSorSeri(s) {
+    _axSor.seri = s;
+    axSorCipCiz();
+    const l = document.getElementById('sr-liste');
+    if (l) l.scrollTop = 0;
+    axSorListeCiz();
+  }
+  function axSorFiltre(f) { _axSor.filtre = f; const l = document.getElementById('sr-liste'); if (l) l.scrollTop = 0; axSorListeCiz(); }
+  function axSorAra(v) { _axSor.ara = String(v || ''); const l = document.getElementById('sr-liste'); if (l) l.scrollTop = 0; axSorListeCiz(); }
+  function axSorDegis(kod, rol) {
+    if (!isEditor()) { kfToast('Salt okunur modda değiştirilemez.'); return; }
+    const seri = _axSor.seri;
+    const a = JSON.parse(JSON.stringify(kxSorumlulukAyari()));
+    const s = Object.assign({}, a.seriler[seri]);
+    if (rol === kxSorumluVarsayilan(seri, kod)) delete s[kod]; else s[kod] = rol;
+    if (Object.keys(s).length) a.seriler[seri] = s; else delete a.seriler[seri];
+    axSorKaydet(a);
+  }
+  function axSorSifirla() {
+    if (!isEditor()) return;
+    const seri = _axSor.seri;
+    if (!window.confirm(_axSorSeriAdi(seri) + ' için yapılan değişiklikler silinip varsayılan listeye dönülsün mü?')) return;
+    const a = JSON.parse(JSON.stringify(kxSorumlulukAyari()));
+    delete a.seriler[seri];
+    axSorKaydet(a);
+  }
+  // Ekranda hemen uygulanır; art arda dokunuşlar tek kayıtta Supabase'e yazılır
+  function axSorKaydet(a) {
+    KX_AYAR.sorumluluk = a;
+    kxAyarCache();
+    axSorCipCiz();
+    axSorListeCiz();
+    clearTimeout(_axSorZaman);
+    _axSorZaman = setTimeout(() => kxAyarKaydet('sorumluluk', KX_AYAR.sorumluluk), 700);
+  }
+  function axSorGit() {
+    navigate('ayarlar');
+    setTimeout(() => { const el = document.getElementById('ax-sor'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+  }
 
   // ═════════════════════════════════════════════════════════════════════════
   // FOTOĞRAF — Supabase Storage (birincil) + Google Drive (arşiv)
@@ -6979,7 +8089,7 @@
     const kal = kxKalOzet();
     pc.innerHTML = `
       <div class="ax-wrap page-fade">
-        <div class="tc-head"><h1>Ayarlar</h1><p>Formda kullanılan personel listeleri ve sistem durumu</p></div>
+        <div class="tc-head"><h1>Ayarlar</h1><p>Personel listeleri, hata sorumluluğu ve sistem durumu</p></div>
         <section class="ax-card">
           <div class="ax-card-t">👥 Personel</div>
           <div class="ax-card-s">Formdaki seçim listeleri buradan gelir. Listeden kaldırılan kişi eski formlarda görünmeye devam eder.</div>
@@ -6994,6 +8104,11 @@
             </div>
           </div>
         </section>
+        <section class="ax-card" id="ax-sor">
+          <div class="ax-card-t">🧭 Hata sorumluluğu</div>
+          <div class="ax-card-s">Formda HAYIR çıkan madde, burada seçilen personele yazılır: <b>Kaynak</b> → formdaki kaynakçı (K9011), <b>Montaj</b> → formdaki montajcı (K9012), <b>—</b> → kimseye yazılmaz. Değişiklik bütün cihazlarda, eski formlar dahil bütün personel raporlarında geçerli olur.${ed ? '' : ' Değiştirmek için düzenleyici olarak giriş yapın.'}</div>
+          <div id="ax-sor-ic"></div>
+        </section>
         <section class="ax-card">
           <div class="ax-card-t">🛡️ Sistem durumu</div>
           <div class="ax-rows">
@@ -7003,6 +8118,7 @@
           </div>
         </section>
       </div>`;
+    axSorCiz();
     if (ed && navigator.onLine) axFotoKontrol();
   }
 
@@ -7174,9 +8290,10 @@
   }
 
   // ── Formda kullanılan test cihazları ──
-  const KX_SON_CIHAZ = 'kx_son_cihazlar';
-  function kxSonCihazlar() { try { return JSON.parse(localStorage.getItem(KX_SON_CIHAZ) || '[]'); } catch (e) { return []; } }
-  window.kfDevices = kxSonCihazlar();
+  // v31: seçim Form Notu penceresinden kaldırıldı; yeni formlar cihaz kaydı tutmaz. Eski formlarda kayıtlı
+  // cihazlar korunur ve raporlarında görünür (form düzenlenip yeniden kaydedilse de).
+  window.kfDevices = [];
+  try { localStorage.removeItem('kx_son_cihazlar'); } catch (e) {}
   // Kayıt anındaki durumla anlık görüntü — eski formun belgesi o günkü kalibrasyonu gösterir
   function kxCihazSnapshot(ids, tarih) {
     return (ids || []).map(id => {
@@ -7185,20 +8302,6 @@
       const k = kxKal(id), s = kxKalDurum(id, tarih);
       return { id, ad: d.marka + ' ' + d.model, tur: d.tur || '', seriNo: k.seriNo || '', kalSeviye: s.seviye, kalMetin: s.metin, sertifika: k.sertifika || '', kurum: k.kurum || '' };
     }).filter(Boolean);
-  }
-  let _kfDevSel = [];
-  function kfDevRender() {
-    const el = document.getElementById('kfnm-dev-list');
-    if (!el) return;
-    el.innerHTML = TEST_DEVICES.map(d => {
-      const on = _kfDevSel.includes(d.id), s = kxKalDurum(d.id);
-      return `<button type="button" class="kfnm-dev${on ? ' on' : ''}" onclick="kfDevToggle('${d.id}')" title="${kfHEsc(s.metin)}">
-        <img src="${kfHEsc(d.foto)}" alt=""><span>${kfHEsc(d.model)}</span><i class="kx-dot kx-dot-${s.seviye}"></i></button>`;
-    }).join('');
-  }
-  function kfDevToggle(id) {
-    _kfDevSel = _kfDevSel.includes(id) ? _kfDevSel.filter(x => x !== id) : [..._kfDevSel, id];
-    kfDevRender();
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -7591,7 +8694,7 @@
         <span${hayir ? ' class="no"' : ''}><b>${hayir}</b> uygunsuz</span>
         <span><b>${notSay}</b> not</span>
         <span><b>${(doc.photos || []).length}</b> fotoğraf</span>
-        <span><b>${(doc.cihazlar || []).length}</b> cihaz</span>
+        ${(doc.cihazlar || []).length ? `<span><b>${doc.cihazlar.length}</b> cihaz</span>` : ''}
       </div>
       <div class="kxr-bicimler">
         <button type="button" class="kxr-bicim" onclick="kxRaporBaslat('pdf')">
@@ -7977,7 +9080,7 @@
       ],
       margin: [0, 5, 6, 5]
     });
-    const icerik = [v.fotolar.length + ' fotoğraf', (v.aksilikler.length + v.revizeler.length) + ' not', v.cihazlar.length + ' cihaz'].join(' · ');
+    const icerik = [v.fotolar.length + ' fotoğraf', (v.aksilikler.length + v.revizeler.length) + ' not', ...(v.cihazlar.length ? [v.cihazlar.length + ' cihaz'] : [])].join(' · ');
     const kapak = [
       { svg: kxDolfinSvg('#ffffff'), width: 236, absolutePosition: { x: 44, y: 50 } },
       { text: 'ENDÜSTRİYEL YIKAMA MAKİNELERİ', fontSize: 8.5, bold: true, color: '#ffffff', characterSpacing: 2.3, absolutePosition: { x: 46, y: 106 } },
@@ -8253,9 +9356,9 @@
     govde.push(altBaslik('Revize Önerileri', v.revizeler.length || null, K.mavi));
     govde.push(v.revizeler.length ? notListe(v.revizeler, K.mavi, K.maviZ) : kayitYok('Revize önerisi yok.'));
 
-    // ── 5. Test cihazları ──
-    govde.push(bolum('Kullanılan Test Cihazları'));
+    // ── 5. Test cihazları: yalnızca cihaz kaydı olan eski formlarda (v31'den beri formda cihaz seçilmiyor) ──
     if (v.cihazlar.length) {
+      govde.push(bolum('Kullanılan Test Cihazları'));
       const sertifikaVar = v.cihazlar.some(c => c.sertifika);
       const kalRenk = { good: K.evet, warning: K.bos, critical: K.kirmizi, info: K.deger, none: K.kd };
       govde.push({
@@ -8279,8 +9382,6 @@
         },
         layout: tablo
       });
-    } else {
-      govde.push(kayitYok('Formda kullanılan test cihazı seçilmemiş.'));
     }
 
     // ── 6. Kontrol listesi: her grup ayrı tablo, başlığı yeni sayfada tekrar eder ──
@@ -8664,7 +9765,8 @@
     oz.getRow(r).height = 10; r++;
 
     // İçindekiler: tek tıkla ilgili sayfaya
-    const dizin = [['Kontrol Listesi', v.satirlar.length + ' madde'], ['Uygunsuzluklar', v.uygunsuz.length + ' madde'], ['Notlar', (v.aksilikler.length + v.revizeler.length) + ' not'], ['Test Cihazları', v.cihazlar.length + ' cihaz']];
+    const dizin = [['Kontrol Listesi', v.satirlar.length + ' madde'], ['Uygunsuzluklar', v.uygunsuz.length + ' madde'], ['Notlar', (v.aksilikler.length + v.revizeler.length) + ' not']];
+    if (v.cihazlar.length) dizin.push(['Test Cihazları', v.cihazlar.length + ' cihaz']);
     if (v.fotolar.length) dizin.push([FOTO_SAYFA, v.fotolar.length + ' fotoğraf']);
     oz.mergeCells(r, 1, r, N);
     yaz(oz, r, 1, 'Bu çalışma kitabında', { font: yazi(12, R.metin, true), alignment: { vertical: 'middle' } });
@@ -8766,14 +9868,14 @@
       kayitYok(nt, 5, 3, 'Bu formda aksilik veya revize önerisi kaydı yok.');
     }
 
-    // ── Test cihazları ──
-    const tc = sayfa('Test Cihazları', [5, 26, 40, 20, 36, 18, 24], { dondur: 4, yatay: true, renk: 'FF6B7280' });
-    bant(tc, 7, altMetin('Test Cihazları'));
-    baslikSatiri(tc, 4, ['#', 'CİHAZ', 'TÜR', 'SERİ NO', 'KALİBRASYON (FORM TARİHİNDE)', 'SERTİFİKA NO', 'KURUM'], ['center', 'left', 'left', 'left', 'left', 'left', 'left']);
-    const KAL = {
-      good: [R.evetZ, R.evetY], warning: [R.bosZ, R.bosY], critical: [R.kirmizi, R.beyaz], info: [R.maviZ, R.maviY], none: [R.kdZ, R.ikincil]
-    };
+    // ── Test cihazları: yalnızca cihaz kaydı olan eski formlarda ──
     if (v.cihazlar.length) {
+      const tc = sayfa('Test Cihazları', [5, 26, 40, 20, 36, 18, 24], { dondur: 4, yatay: true, renk: 'FF6B7280' });
+      bant(tc, 7, altMetin('Test Cihazları'));
+      baslikSatiri(tc, 4, ['#', 'CİHAZ', 'TÜR', 'SERİ NO', 'KALİBRASYON (FORM TARİHİNDE)', 'SERTİFİKA NO', 'KURUM'], ['center', 'left', 'left', 'left', 'left', 'left', 'left']);
+      const KAL = {
+        good: [R.evetZ, R.evetY], warning: [R.bosZ, R.bosY], critical: [R.kirmizi, R.beyaz], info: [R.maviZ, R.maviY], none: [R.kdZ, R.ikincil]
+      };
       v.cihazlar.forEach((c, i) => {
         const rr = 5 + i, temel = { font: yazi(10, R.metin), border: kenar, alignment: sol };
         const kal = KAL[c.kalSeviye] || KAL.none;
@@ -8786,8 +9888,6 @@
         yaz(tc, rr, 7, c.kurum || '—', temel);
         tc.getRow(rr).height = yukseklik([[c.ad, 26], [c.tur, 40], [c.kalMetin, 36]], 20);
       });
-    } else {
-      kayitYok(tc, 5, 7, 'Formda kullanılan test cihazı seçilmemiş.');
     }
 
     // ── Fotoğraflar: ikişerli, açıklama + görsel ──
@@ -8882,13 +9982,6 @@
     .tc-kal-oneri{font-size:11px;color:#6b7280;margin-top:6px;line-height:1.5;}
     .tc-kal-ozet{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
     .kf-rep{display:inline-block;margin:0 10px 7px;padding:2px 8px;font-size:10.5px;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;}
-    .kfnm-dev-wrap{flex-shrink:0;margin-top:12px;}
-    .kfnm-dev-s{font-size:10.5px;color:#9ca3af;margin:2px 0 6px;}
-    .kfnm-dev-list{display:flex;gap:6px;flex-wrap:wrap;}
-    .kfnm-dev{position:relative;display:inline-flex;align-items:center;gap:6px;border:1.5px solid #e5e7eb;background:#fff;border-radius:10px;padding:4px 10px 4px 4px;font-size:12px;font-weight:700;color:#6b7280;cursor:pointer;font-family:inherit;touch-action:manipulation;}
-    .kfnm-dev img{width:26px;height:26px;object-fit:contain;background:radial-gradient(circle,#374151,#111827);border-radius:6px;padding:2px;}
-    .kfnm-dev.on{border-color:#16a34a;background:#f0fdf4;color:#111827;}
-    .kfnm-dev.on::after{content:'✓';color:#16a34a;font-weight:900;margin-left:2px;}
     .kx-dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
     .kx-dot-good{background:#0ca30c;} .kx-dot-warning{background:#fab219;} .kx-dot-critical{background:#d03b3b;} .kx-dot-info{background:#2a78d6;} .kx-dot-none{background:#d1d5db;}
     .ax-wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
@@ -8941,6 +10034,110 @@
     .tr-tip b{display:block;font-size:14px;} .tr-tip-s{color:#52514e;font-size:11px;}
     .kp-cih td{font-size:8.5pt;}
     @media(max-width:640px){.kxm-grid{grid-template-columns:1fr;}}
+    .pr-ust{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;background:#f9fafb;border:1px solid #f0f0f0;border-radius:10px;}
+    .pr-ust-m{flex:1;min-width:220px;font-size:12px;line-height:1.5;color:#4b5563;}
+    .pr-ust-m a{color:#2563eb;font-weight:700;text-decoration:none;white-space:nowrap;}
+    .pr-ust-btn{flex-shrink:0;min-height:42px;border:none;background:#dc2626;color:#fff;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .rp-personel-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;}
+    .rp-personel-grid>div{min-width:0;}
+    .pr-bas{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;font-size:13px;font-weight:800;color:var(--rk);border-bottom:2px solid var(--ra);padding-bottom:7px;margin-bottom:12px;}
+    .pr-bas small{font-size:11px;font-weight:600;color:#9ca3af;}
+    .pr-kart{border:1px solid #e5e7eb;border-left:3px solid var(--rk);border-radius:10px;padding:12px 14px;margin-bottom:10px;cursor:pointer;background:#fff;transition:box-shadow .15s;-webkit-tap-highlight-color:transparent;}
+    .pr-kart:hover{box-shadow:0 2px 12px rgba(0,0,0,.09);}
+    .pr-kart:focus-visible{outline:2px solid var(--rk);outline-offset:2px;}
+    .pr-ad{display:flex;align-items:flex-start;gap:10px;}
+    .pr-ad>div{flex:1;min-width:0;}
+    .pr-ad b{display:block;font-size:14px;font-weight:800;color:#111827;}
+    .pr-ad small{display:block;font-size:11px;color:#6b7280;margin-top:1px;}
+    .pr-pdf{flex-shrink:0;min-height:36px;border:1.5px solid #e5e7eb;background:#fff;color:#374151;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .pr-pdf:hover{border-color:#dc2626;color:#dc2626;}
+    .pr-say{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 8px;}
+    .pr-say>div{background:#f9fafb;border-radius:8px;padding:6px 8px;min-width:0;}
+    .pr-say b{display:block;font-size:18px;font-weight:900;color:#111827;line-height:1.15;font-variant-numeric:tabular-nums;}
+    .pr-say span{display:block;font-size:10px;font-weight:700;color:#6b7280;margin-top:1px;}
+    .pr-bar{height:6px;background:#f3f4f6;border-radius:3px;overflow:hidden;}
+    .pr-bar i{display:block;height:100%;background:#dc2626;border-radius:3px;}
+    .pr-ensik{display:flex;flex-direction:column;gap:3px;margin-top:8px;}
+    .pr-ensik>div{display:flex;align-items:baseline;gap:6px;font-size:11.5px;color:#374151;min-width:0;}
+    .pr-kod{flex-shrink:0;font-size:10px;font-weight:800;color:#991b1b;background:#fee2e2;border-radius:4px;padding:1px 5px;}
+    .pr-mad{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .pr-ensik b{flex-shrink:0;font-size:11px;color:#b91c1c;}
+    .pr-ensik small{font-size:10.5px;color:#9ca3af;}
+    .pr-temiz{margin-top:8px;font-size:12px;font-weight:700;color:#006300;}
+    .pr-bos{font-size:12px;color:#9ca3af;padding:8px 0;}
+    .pr-not{margin-top:14px;padding:9px 12px;font-size:12px;line-height:1.5;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;}
+    .pr-turler{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:2px 0 12px;}
+    .pr-tur{min-height:42px;border:1.5px solid #e5e7eb;background:#fff;border-radius:8px;padding:8px 4px;font-size:13px;font-weight:700;color:#374151;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .pr-tur.on{background:#111827;border-color:#111827;color:#fff;}
+    .prd-bas{display:flex;align-items:center;gap:8px;color:#fff;padding:14px 16px;border-radius:14px 14px 0 0;}
+    .prd-ba{flex:1;min-width:0;}
+    .prd-ba b{display:block;font-size:15px;font-weight:800;}
+    .prd-ba small{display:block;font-size:11.5px;opacity:.9;margin-top:2px;}
+    .prd-pdf{flex-shrink:0;min-height:34px;border:none;background:rgba(255,255,255,.22);color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .prd-x{flex-shrink:0;width:34px;height:34px;border:none;background:rgba(255,255,255,.22);color:#fff;border-radius:50%;font-size:15px;cursor:pointer;}
+    .prd-govde{padding:14px 16px;max-height:70vh;overflow-y:auto;}
+    .prd-f{border:1px solid #e5e7eb;border-radius:10px;margin-bottom:10px;overflow:hidden;}
+    .prd-f.prd-hatali{border-color:#fca5a5;}
+    .prd-fb{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f9fafb;cursor:pointer;}
+    .prd-hatali .prd-fb{background:#fff1f1;}
+    .prd-fa{flex:1;min-width:0;}
+    .prd-fa b{display:block;font-size:12.5px;font-weight:800;color:#111827;}
+    .prd-fa small{display:block;font-size:10.5px;color:#6b7280;margin-top:1px;}
+    .prd-n{font-size:11.5px;font-weight:800;color:#006300;white-space:nowrap;}
+    .prd-hatali .prd-n{color:#b91c1c;}
+    .prd-ok{font-size:10.5px;color:#9ca3af;white-space:nowrap;}
+    .prd-ic{padding:6px 12px 8px;}
+    .prd-h{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid #f3f4f6;}
+    .prd-h:last-child{border-bottom:none;}
+    .prd-kod{flex-shrink:0;font-size:10px;font-weight:800;color:#991b1b;background:#fee2e2;border-radius:4px;padding:2px 6px;}
+    .prd-ac{flex:1;min-width:0;font-size:12px;color:#374151;}
+    .prd-ac small{display:block;font-size:11px;color:#6b7280;font-style:italic;margin-top:1px;}
+    .prd-gid{display:inline-block;font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;border-radius:4px;padding:1px 6px;white-space:nowrap;}
+    .prd-grup{flex-shrink:0;max-width:34%;font-size:10px;color:#9ca3af;text-align:right;}
+    .prd-temiz{font-size:11.5px;color:#006300;padding:3px 0;}
+    .prd-diger{font-size:11px;color:#9ca3af;padding-top:4px;}
+    .sr-seriler{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+    .sr-seri{position:relative;display:flex;flex-direction:column;align-items:center;min-width:66px;min-height:44px;border:1.5px solid #e5e7eb;background:#fff;border-radius:10px;padding:5px 10px;font-size:13px;font-weight:800;color:#111827;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .sr-seri small{font-size:10px;font-weight:600;color:#9ca3af;}
+    .sr-seri.on{background:#111827;border-color:#111827;color:#fff;}
+    .sr-seri.on small{color:#d1d5db;}
+    .sr-seri i{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:#f59e0b;}
+    .sr-arac{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;}
+    .sr-ara{flex:1 1 220px;}
+    .sr-filtre{display:flex;flex-wrap:wrap;align-items:center;gap:5px;}
+    .sr-f{min-height:34px;border:1.5px solid #e5e7eb;background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:#4b5563;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .sr-f b{margin-left:2px;color:#9ca3af;font-weight:700;}
+    .sr-f.on{background:#111827;border-color:#111827;color:#fff;}
+    .sr-f.on b{color:#d1d5db;}
+    .sr-sifirla{min-height:34px;border:none;background:none;color:#b45309;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;padding:5px 4px;touch-action:manipulation;}
+    .sr-liste{max-height:62vh;overflow-y:auto;overscroll-behavior:contain;border:1px solid #f0f0f0;border-radius:10px;}
+    .sr-grup{position:sticky;top:0;z-index:1;background:#f9fafb;border-bottom:1px solid #f0f0f0;padding:6px 12px;font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;}
+    .sr-row{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid #f5f5f5;}
+    .sr-row.sr-degisti{background:#fffbeb;}
+    .sr-kod{flex-shrink:0;width:48px;font-size:11px;font-weight:800;color:#991b1b;}
+    .sr-ac{flex:1;min-width:0;font-size:12.5px;line-height:1.35;color:#1f2937;}
+    .sr-ac small{display:block;font-size:10.5px;font-weight:600;color:#b45309;}
+    .sr-seg{flex-shrink:0;display:inline-flex;border:1.5px solid #e5e7eb;border-radius:8px;overflow:hidden;}
+    .sr-seg button{min-width:58px;min-height:36px;border:none;border-left:1px solid #e5e7eb;background:#fff;padding:0 8px;font-size:12px;font-weight:700;color:#6b7280;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .sr-seg button:first-child{border-left:none;}
+    .sr-seg button:last-child{min-width:46px;}
+    .sr-seg button.on.sr-K{background:#dc2626;color:#fff;}
+    .sr-seg button.on.sr-M{background:#2563eb;color:#fff;}
+    .sr-seg button.on.sr-y{background:#6b7280;color:#fff;}
+    .sr-rozet{flex-shrink:0;font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;}
+    .sr-rozet.sr-K{color:#991b1b;background:#fee2e2;}
+    .sr-rozet.sr-M{color:#1e40af;background:#dbeafe;}
+    .sr-rozet.sr-y{color:#4b5563;background:#f3f4f6;}
+    @media(max-width:640px){
+      .rp-personel-grid{grid-template-columns:minmax(0,1fr);}
+      .pr-ust-btn{width:100%;}
+      .pr-turler{grid-template-columns:repeat(2,minmax(0,1fr));}
+      .prd-grup,.prd-ok{display:none;}
+      .sr-row{flex-wrap:wrap;gap:4px 10px;}
+      .sr-ac{flex-basis:calc(100% - 58px);}
+      .sr-seg{margin-left:58px;}
+      .sr-seg button{min-height:40px;min-width:66px;}
+    }
   </style>`);
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -9739,6 +10936,7 @@
     kxAyarYukle().then(() => {
       kxKalBadge();
       if (currentPage === 'ayarlar') axRenderPage();
+      else if (currentPage === 'rapor' && window._rpActiveTab === 'personel' && window._rpForms.length) rpRefresh();
       else if (currentPage === 'test-cihazlari') tcRenderPage();
       else if (currentPage === 'ana-sayfa') dsRenderPage();
       else if ((currentPage === 'kalite-formu' || currentPage === 'proje-formu') && !window.kfEdit) kfRebuildTbody();
@@ -9765,7 +10963,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v30'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v31'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
