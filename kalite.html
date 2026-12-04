@@ -328,7 +328,7 @@
         <button onclick="kxPhotoOpen(null)" class="kfhb kfhb-pur" title="Fotoğraflar"><i data-lucide="camera" class="w-4 h-4"></i><span class="kfhb-lbl">Foto</span></button>
         <button onclick="kfRaporAc()" class="kfhb kfhb-rap" title="Rapor al: PDF veya Excel"><i data-lucide="file-bar-chart" class="w-4 h-4"></i><span class="kfhb-lbl">Rapor</span></button>
         <button id="kf-status-btn" onclick="kfStatusClick()" class="kfhb" style="display:none;background:#f59e0b;color:#fff;" title="Form durumu"></button>
-        <button onclick="kfFormMenu(this)" class="kfhb kfhb-more" title="Diğer: Farklı kaydet"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+        <button onclick="kfFormMenu(this)" class="kfhb kfhb-more" title="Diğer: Farklı kaydet, Formu taşı / aktar"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
         <div style="position:relative;">
           <button id="model-select-btn" onclick="toggleModelDropdown()" class="kfhb kfhb-tel" title="Model Seç">
             <i data-lucide="filter" class="w-4 h-4"></i><span class="kfhb-lbl" id="model-select-label">Model</span>
@@ -2414,6 +2414,7 @@
         }
         kfStatusRender();
         setTimeout(kfNavYenile, 0);
+        setTimeout(kxTasimaSeritCiz, 0);
         return html;
       }
       window.kfBuildRows = kfBuildRows;
@@ -2629,6 +2630,7 @@
             <button type="button" id="kf-nav-havuz" class="kf-nav-add" style="display:none;" onclick="ymAc('form')" title="Formda olmayan bir maddeyi havuza ekle — bu forma da eklenir">＋ Havuza madde</button>
             <button type="button" id="kf-nav-next" class="kf-nav-next" onclick="kfSonrakiBos()">Sonraki boş ↓</button>
           </div>
+          <div id="kf-tasima-serit" class="tsm-serit-kutu"></div>
           <div class="kf-tbl-wrap">
             <table class="kf-tbl">
               <thead>
@@ -3064,10 +3066,11 @@
     for (const ri in o) if (o[ri] && KH.paramData[ri] && KH.paramData[ri][0]) n++;
     return n;
   }
-  function toggleModelDropdown() {
+  function toggleModelDropdown(seciliId) {
     const o = document.getElementById('kx-mp');
     if (o && o.style.display === 'flex') { kxMpKapat(); return; }
-    const cur = KH_MODELS.find(m => m.id === window.kfCurrentModel);
+    _mpCb = null;
+    const cur = KH_MODELS.find(m => m.id === (typeof seciliId === 'string' && seciliId ? seciliId : window.kfCurrentModel));
     const son = KH_MODELS.find(m => m.id === kxSonModeller()[0]);
     _mp = { seri: (cur || son || KH_MODELS[0]).series, ara: '', eski: !!(cur && cur.eski) };
     let ov = o;
@@ -3096,6 +3099,17 @@
     if (o) o.style.display = 'none';
     const ch = document.getElementById('model-chevron');
     if (ch) ch.style.transform = 'rotate(0deg)';
+    _mpCb = null;
+  }
+  // Seçici bir pencereden (ör. Formu taşı) açıldıysa seçim o pencereye döner, form değişmez
+  let _mpCb = null;
+  function kxMpSec(id) {
+    if (_mpCb) { const cb = _mpCb; _mpCb = null; kxMpKapat(); cb(id); return; }
+    selectModel(id);
+  }
+  function kxMpSecici(cb, seciliId) {
+    toggleModelDropdown(seciliId);
+    _mpCb = cb;
   }
   function kxMpAra(v) { _mp.ara = String(v || ''); kxMpCiz(); }
   function kxMpSeri(se) { _mp.seri = se; _mp.ara = ''; const a = document.getElementById('kmp-ara'); if (a) a.value = ''; kxMpCiz(); }
@@ -3108,11 +3122,11 @@
     return KH_MODELS.filter(m => { const l = kxMpNorm(m.label); return l.includes(tam) || parca.every(p => l.includes(p)); })
       .sort((a, b) => (a.eski ? 1 : 0) - (b.eski ? 1 : 0));
   }
-  function kxMpIlk() { const r = kxMpBul(_mp.ara); if (r.length) selectModel(r[0].id); }
+  function kxMpIlk() { const r = kxMpBul(_mp.ara); if (r.length) kxMpSec(r[0].id); }
   function kxMpDugme(m, ad, sayi, kisa) {
     const on = m.id === window.kfCurrentModel;
     const alt = sayi == null ? '' : `<span class="kmp-n">${sayi ? sayi + (kisa ? '' : ' madde') : 'boş'}</span>`;
-    return `<button type="button" class="kmp-m${on ? ' on' : ''}${m.eski ? ' eski' : ''}${sayi === 0 ? ' bos' : ''}" onclick="selectModel('${m.id}')" title="${kfHEsc(khModelAd(m))}${sayi == null ? '' : ' — ' + sayi + ' madde'}">`
+    return `<button type="button" class="kmp-m${on ? ' on' : ''}${m.eski ? ' eski' : ''}${sayi === 0 ? ' bos' : ''}" onclick="kxMpSec('${m.id}')" title="${kfHEsc(khModelAd(m))}${sayi == null ? '' : ' — ' + sayi + ' madde'}">`
       + `<span class="kmp-ad">${kfHEsc(ad)}</span>${alt}</button>`;
   }
   function kxMpCiz() {
@@ -3129,7 +3143,7 @@
     }
     let h = '';
     const son = kxSonModeller();
-    if (son.length) h += `<div class="kmp-son"><span>Son:</span>${son.map(id => `<button type="button" class="kmp-c${id === window.kfCurrentModel ? ' on' : ''}" onclick="selectModel('${id}')">${esc(KH_MODELS.find(x => x.id === id).label)}</button>`).join('')}</div>`;
+    if (son.length) h += `<div class="kmp-son"><span>Son:</span>${son.map(id => `<button type="button" class="kmp-c${id === window.kfCurrentModel ? ' on' : ''}" onclick="kxMpSec('${id}')">${esc(KH_MODELS.find(x => x.id === id).label)}</button>`).join('')}</div>`;
     h += `<div class="kmp-sek" style="grid-template-columns:repeat(${KH_SERILER.length},1fr);">${KH_SERILER.map(se => `<button type="button" class="${se === _mp.seri ? 'on' : ''}" onclick="kxMpSeri('${se}')">${se}</button>`).join('')}</div>`;
     const ms = KH_MODELS.filter(m => m.series === _mp.seri);
     const aktif = ms.filter(m => !m.eski), eski = ms.filter(m => m.eski);
@@ -3190,6 +3204,10 @@
     }
 
     const targetLabel = (KH_MODELS.find(m => m.id === modelId) || {label: modelId}).label;
+
+    // v34: düzenleyiciye sor — bu formu yeni modele taşı / yeni boş form aç / vazgeç
+    if (isEditor() && currentPage === 'kalite-formu' && !window._kxYeniBosOnay) { kxModelDegisSor(modelId); return; }
+    window._kxYeniBosOnay = false;
 
     if (window.kfCurrentSaveId) {
       // Zaten kaydedilmiş bir form — sessizce güncelle, sonra yeni modeli temiz aç
@@ -3644,8 +3662,10 @@
     if (saveBtn) kfNotesBindTap(saveBtn, kfNotesSave);
   }
 
-  // extra: { status: 'taslak'|'tamamlandi', photos: [{id,kod,path,loc,driveId?,size,w,h,at}], akim3?: true }
+  // extra: { status: 'taslak'|'tamamlandi', photos: [{id,kod,path,loc,driveId?,size,w,h,at}], akim3?: true, tasima?: {gecmis:[…]} }
   // akim3: form v32 ve sonrasında açıldı — akım ölçümleri 3 faz girilir (eski formlarda alan yok, yazılmaz)
+  // tasima (v34): formun taşıma / aktarma geçmişi. YALNIZCA sunucu (kx_form_tasi / kx_form_aktar) yazar;
+  // uygulama okuduğu gibi geri gönderir. Değişirse sunucu kaydı "eski kopya" sayıp reddeder.
   function kfPackFormPayload(kfData, kfNotes, extra) {
     return {
       _v: 2,
@@ -3655,7 +3675,8 @@
       photos: JSON.parse(JSON.stringify((extra && extra.photos) || [])),
       sure: JSON.parse(JSON.stringify((extra && extra.sure) || {})),
       cihazlar: JSON.parse(JSON.stringify((extra && extra.cihazlar) || [])),
-      ...(extra && extra.akim3 ? { akim3: true } : {})
+      ...(extra && extra.akim3 ? { akim3: true } : {}),
+      ...(extra && extra.tasima && typeof extra.tasima === 'object' ? { tasima: JSON.parse(JSON.stringify(extra.tasima)) } : {})
     };
   }
 
@@ -3668,7 +3689,8 @@
         photos: Array.isArray(data.photos) ? JSON.parse(JSON.stringify(data.photos)) : [],
         sure: data.sure && typeof data.sure === 'object' ? JSON.parse(JSON.stringify(data.sure)) : {},
         cihazlar: Array.isArray(data.cihazlar) ? JSON.parse(JSON.stringify(data.cihazlar)) : [],
-        akim3: data.akim3 === true
+        akim3: data.akim3 === true,
+        tasima: data.tasima && typeof data.tasima === 'object' ? JSON.parse(JSON.stringify(data.tasima)) : null
       };
     }
     return {
@@ -3677,7 +3699,8 @@
       status: '',
       photos: [],
       sure: {},
-      cihazlar: []
+      cihazlar: [],
+      tasima: null
     };
   }
 
@@ -3687,6 +3710,11 @@
   function kfFormGetPhotos(f) { return Array.isArray(f?.photos) ? f.photos : kfUnpackFormPayload(f?.data).photos; }
   function kfFormGetSure(f) { return (f?.sure && typeof f.sure === 'object') ? f.sure : kfUnpackFormPayload(f?.data).sure; }
   function kfFormGetCihazlar(f) { return Array.isArray(f?.cihazlar) ? f.cihazlar : kfUnpackFormPayload(f?.data).cihazlar; }
+  // Taşıma geçmişi (v34): yerel kayıtta üst düzeyde, sunucu satırında data.tasima'da
+  function kfFormGetTasima(f) {
+    if (f && f.tasima !== undefined) return f.tasima && typeof f.tasima === 'object' ? f.tasima : null;
+    return kfUnpackFormPayload(f?.data).tasima || null;
+  }
   // Form 3 fazlı akım girişiyle mi açıldı? Bayrak yoksa (eski form ya da bayrağı taşımayan eski sürümle
   // yeniden kaydedilmiş) akım maddesinde "a / b / c" değeri olan form da 3 fazlı sayılır.
   function kfFormGetAkim3(f) {
@@ -3713,6 +3741,7 @@
     window.kfTiming = { start: null, end: null };
     window.kfDevices = [];                // yeni formda test cihazı kaydı yok (v31)
     window.kfAkim3 = true;                // yeni formda akım ölçümleri 3 faz (v32); kayıtlı form yüklenince formdan okunur
+    window.kfTasima = null;               // taşıma geçmişi (v34); kayıtlı form yüklenince formdan okunur
     window._kfPhotoDeletes = [];
     window._kfShowEmpty = false;
   }
@@ -4539,11 +4568,20 @@
         model_label: entry.modelLabel || '',
         saved_at: entry.savedAt,
         updated_at: entry.updatedAt || new Date().toISOString(),
-        data: kfPackFormPayload(entry.data, entry.notes, { status: entry.status, photos: entry.photos, sure: entry.sure, cihazlar: entry.cihazlar, akim3: entry.akim3 })
+        data: kfPackFormPayload(entry.data, entry.notes, { status: entry.status, photos: entry.photos, sure: entry.sure, cihazlar: entry.cihazlar, akim3: entry.akim3, tasima: kfFormGetTasima(entry) })
       }, 'id');
       kfMarkSynced(entry.id);
       return true;
-    } catch(e) { console.warn('[KaliteX] kf_forms UPSERT hatası:', e.message||e); }
+    } catch(e) {
+      // v34: sunucunun eski kopya koruması (supabase-form-tasima.sql) — bu kopya yedeklenir, haber verilir
+      const h = kxSunucuHatasi(e);
+      if (KX_ESKI_KOPYA_KODLARI.includes(h.message)) {
+        window._kxEskiKopyaSon = entry.id;
+        try { await kxEskiKopyaIsle(entry, h); } catch (x) { console.warn('[KaliteX] Eski kopya işlenemedi:', x.message || x); }
+        return false;
+      }
+      console.warn('[KaliteX] kf_forms UPSERT hatası:', e.message||e);
+    }
     return false;
   }
 
@@ -4571,6 +4609,25 @@
     return false;
   }
 
+  // Sunucu satırı (kf_forms) → cihazdaki form kaydı
+  function kfSatirdanKayit(r) {
+    const u = kfUnpackFormPayload(r.data);
+    return {
+      id: r.id, name: r.name,
+      modelId: r.model_id, modelLabel: r.model_label,
+      savedAt: r.saved_at, updatedAt: r.updated_at,
+      data: u.rows,
+      notes: u.notes,
+      status: u.status || 'taslak',
+      photos: u.photos,
+      sure: u.sure,
+      cihazlar: u.cihazlar,
+      ...(u.akim3 ? { akim3: true } : {}),
+      ...(u.tasima ? { tasima: u.tasima } : {}),
+      synced: true
+    };
+  }
+
   function kfMergeFormRows(rows, local) {
     const merged = {};
     const deleted = new Set(kfGetDeletedIds());
@@ -4579,20 +4636,7 @@
     local.forEach(f => { if (serverIds.has(f.id) || !f.synced) merged[f.id] = f; });
     rows.forEach(r => {
       if (deleted.has(r.id)) return;
-      const unpacked = kfUnpackFormPayload(r.data);
-      const sbEntry = {
-        id: r.id, name: r.name,
-        modelId: r.model_id, modelLabel: r.model_label,
-        savedAt: r.saved_at, updatedAt: r.updated_at,
-        data: unpacked.rows,
-        notes: unpacked.notes,
-        status: unpacked.status || 'taslak',
-        photos: unpacked.photos,
-        sure: unpacked.sure,
-        cihazlar: unpacked.cihazlar,
-        ...(unpacked.akim3 ? { akim3: true } : {}),
-        synced: true
-      };
+      const sbEntry = kfSatirdanKayit(r);
       const loc = merged[r.id];
       if (!loc) {
         merged[r.id] = sbEntry;
@@ -4718,11 +4762,18 @@
       return;
     }
     if (!kfRequireModel()) return;
-    // Aynı seri no ile ikinci form açılmasın (yanlışlıkla mükerrer kayıt)
+    // Aynı seri no ile ikinci form açılmasın (yanlışlıkla mükerrer kayıt). v34: adın tamamı değil seri no
+    // (adın "-" öncesi) karşılaştırılır; seçenekler: o formu aç / kaydet ve birleştir / yine de ayrı kaydet
     const curId = window._fnkbForceNew ? null : window.kfCurrentSaveId;
-    const norm = s => String(s || '').trim().toLocaleUpperCase('tr-TR');
-    const dup = kfGetForms().find(f => f.id !== curId && norm(f.name) === norm(name));
-    if (dup && !window.confirm('"' + name + '" adında (seri no) kayıtlı bir form zaten var.\nYine de ayrı bir form olarak kaydedilsin mi?')) return;
+    if (!window._fnkbSeriOnay) {
+      const sa = kxSeriAnahtar(name);
+      const ayni = sa ? kfGetForms().filter(f => f.id !== curId && kxSeriAnahtar(f.name) === sa) : [];
+      if (ayni.length) { kxSeriUyari(name, ayni); return; }
+      const norm = s => String(s || '').trim().toLocaleUpperCase('tr-TR');
+      const dup = kfGetForms().find(f => f.id !== curId && norm(f.name) === norm(name));
+      if (dup && !window.confirm('"' + name + '" adında (seri no) kayıtlı bir form zaten var.\nYine de ayrı bir form olarak kaydedilsin mi?')) return;
+    }
+    window._fnkbSeriOnay = false;
     kfDoSave(name, window._fnkbForceNew);
     // Model geçişi bekliyorsa kayıt bitti — şimdi yeni modeli temiz aç
     if (window._kfPendingModelId) {
@@ -4788,7 +4839,8 @@
     name = (name || '').trim();
     if (!name) { const i = document.getElementById('kfm-name-inp'); if (i) { i.style.borderColor='#dc2626'; i.focus(); } return; }
     const forms = kfGetForms();
-    const id = (!forceNew && window.kfCurrentSaveId) ? window.kfCurrentSaveId : kfGenId();
+    const ayniForm = !forceNew && !!window.kfCurrentSaveId;
+    const id = ayniForm ? window.kfCurrentSaveId : kfGenId();
     const idx = forms.findIndex(f => f.id === id);
     const now = new Date().toISOString();
     const entry = {
@@ -4804,8 +4856,11 @@
       photos: JSON.parse(JSON.stringify(window.kfPhotos || [])),
       sure: JSON.parse(JSON.stringify(window.kfTiming || {})),
       cihazlar: kxCihazSnapshot(window.kfDevices, now),
-      ...(window.kfAkim3 ? { akim3: true } : {})
+      ...(window.kfAkim3 ? { akim3: true } : {}),
+      // Taşıma geçmişi formla birlikte gider (yalnızca aynı form; "Farklı kaydet" kopyası yeni formdur)
+      ...(ayniForm && window.kfTasima ? { tasima: JSON.parse(JSON.stringify(window.kfTasima)) } : {})
     };
+    if (!ayniForm) window.kfTasima = null;
     if (idx >= 0) { entry.savedAt = forms[idx].savedAt || now; forms[idx] = entry; } else forms.push(entry);
     kfSvForms(forms);
     window.kfCurrentSaveId = id; window.kfCurrentSaveName = name;
@@ -4828,17 +4883,23 @@
     kfSyncStatus('syncing');
     kfToast('Supabase\'e yaziliyor, lutfen kapatmayin...');
     try {
+      window._kxEskiKopyaSon = null;
       const ok = await kfSbUpsertForm(entry);
       if (ok) {
         kfSyncStatus('ok');
         kfToast('Form kaydedildi ve Supabase\'e yazildi ✓');
         kxPhotoProcessQueue().then(kxPhotoQuotaWarn);
+      } else if (window._kxEskiKopyaSon === entry.id) {
+        // Eski kopya: cihazda yedeklendi, kullanıcıya pencereyle anlatıldı (kxEskiKopyaIsle)
+        window._kxEskiKopyaSon = null;
+        kfSyncStatus('idle');
       } else {
         kfSyncStatus('error');
         kfToast('Form kaydedildi ama Supabase\'e yazilamadi ⚠️');
       }
     } finally {
       _kfSavingToCloud = false;
+      kxTasimaSeritCiz();
     }
   }
 
@@ -4920,7 +4981,7 @@
     window._kfmDurum = '';
     const araHtml = forms.length ? `<div class="kfm-ara"><input id="kfm-ara-inp" type="search" placeholder="Seri no veya model ara…" oninput="kfmAra()" autocomplete="off">
       <div class="kfm-chips"><button type="button" class="kfm-chip on" onclick="kfmDurum('',this)">Tümü</button><button type="button" class="kfm-chip" onclick="kfmDurum('taslak',this)">Taslak</button><button type="button" class="kfm-chip" onclick="kfmDurum('tamamlandi',this)">Tamamlandı</button></div></div>` : '';
-    box.innerHTML = `<div class="kfm-title">&#128194; Kay&#305;tl&#305; Formlar <span style="font-size:11px;font-weight:600;color:#6b7280;">(${forms.length})</span></div>${araHtml}<div class="kfm-list" style="gap:8px;">${list}<div id="kfm-ara-bos" class="kfm-empty" style="display:none;">Eşleşen form yok.</div></div>${isEditor() ? kxPhotoMeterHtml(forms) : ''}<div class="kfm-btns" style="justify-content:space-between;">${exportBtn}<button class="kfm-cancel" onclick="kfModalClose()">Kapat</button></div>`;
+    box.innerHTML = `<div class="kfm-title">&#128194; Kay&#305;tl&#305; Formlar <span style="font-size:11px;font-weight:600;color:#6b7280;">(${forms.length})</span></div>${isEditor() ? kxEskiKopyaKutu() : ''}${araHtml}<div class="kfm-list" style="gap:8px;">${list}<div id="kfm-ara-bos" class="kfm-empty" style="display:none;">Eşleşen form yok.</div></div>${isEditor() ? kxPhotoMeterHtml(forms) : ''}<div class="kfm-btns" style="justify-content:space-between;">${exportBtn}<button class="kfm-cancel" onclick="kfModalClose()">Kapat</button></div>`;
   }
 
   function kfDoLoad(id) {
@@ -4936,6 +4997,7 @@
     window.kfTiming = Object.assign({ start: null, end: null }, kfFormGetSure(f));
     window.kfDevices = kfFormGetCihazlar(f).map(c => c.id);
     window.kfAkim3 = kfFormGetAkim3(f); // eski form: akım maddeleri eskisi gibi tek kutu
+    window.kfTasima = kfFormGetTasima(f);
     setTimeout(kxTekrarYenile, 0);
     if (f.modelId && String(f.modelId).startsWith('proje:')) {
       const pid = f.modelId.slice(6);
@@ -5146,6 +5208,13 @@
             window.kfTiming = Object.assign({ start: null, end: null }, kfFormGetSure(updated));
             window.kfDevices = kfFormGetCihazlar(updated).map(c => c.id);
             window.kfAkim3 = kfFormGetAkim3(updated);
+            window.kfTasima = kfFormGetTasima(updated);
+            if (updated.modelId && !String(updated.modelId).startsWith('proje:') && updated.modelId !== window.kfCurrentModel) {
+              // Form başka bir cihazda başka modele taşınmış: model de güncellenir
+              window.kfCurrentModel = updated.modelId; window.kfCurrentModelLabel = updated.modelLabel;
+              const _sl = document.getElementById('model-select-label');
+              if (_sl) _sl.textContent = updated.modelLabel || 'Model Seç';
+            }
             window.kfCurrentSaveName = updated.name;
             const tbody = document.getElementById('kf-tbody');
             if (tbody && typeof window.kfBuildRows === 'function') tbody.innerHTML = window.kfBuildRows();
@@ -10630,6 +10699,1053 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════════
+  // FORMU TAŞI / AKTAR (v34)
+  // Formun modelini sonradan değiştirme ve aynı makinenin iki formunu birleştirme. Sunucu tarafı:
+  // supabase-form-tasima.sql (kx_form_tasi / kx_form_aktar / kx_form_geri_al + eski kopya koruması).
+  // Maddeler KOD ile eşleşir. Her işlem önizlenir, yazarak onaylanır ("<seri no> <hedef model>") ve sunucuda
+  // tek işlem olarak yapılır; önceki hâl sunucudaki yedeğe yazılır, son işlem "Geri al" ile birebir döner.
+  // Önizleme her zaman sunucudaki güncel satırla hesaplanır; işlev de aynı satırı (updated_at) bekler.
+  // ═════════════════════════════════════════════════════════════════════════
+  const KX_ESKI_KOPYA_KODLARI = ['KX_SILINMIS_FORM', 'KX_ESKI_KOPYA', 'KX_MODEL_KILITLI'];
+  const KX_FORM_SEC = 'select=id,name,model_id,model_label,saved_at,updated_at,data';
+  let _tsm = null, _tsmCb = [], _kxTsmJeton = 0;
+
+  // PostgREST hata gövdesi {"code","details","hint","message"} — sbUpsert / sbRpc bunu Error.message olarak fırlatır
+  function kxSunucuHatasi(e) {
+    const m = String((e && e.message) || e || '');
+    try {
+      const j = JSON.parse(m);
+      if (j && typeof j === 'object' && !Array.isArray(j)) {
+        return { message: String(j.message || ''), details: j.details == null ? '' : String(j.details), hint: j.hint == null ? '' : String(j.hint), code: String(j.code || '') };
+      }
+    } catch (x) { /* düz metin */ }
+    return { message: m, details: '', hint: '', code: '' };
+  }
+  // Supabase işlevi çağır. Bağlantı koparsa ya da sunucu 5xx dönerse hata "ag" işaretlidir:
+  // işlem sunucuda yapılmış olabilir, çağıran sunucudaki hâle bakar (kxRpcGuvenli).
+  async function sbRpc(fn, args) {
+    let r, t;
+    try {
+      r = await _sbFetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: sbH(), body: JSON.stringify(args || {}) });
+      t = await r.text();
+    } catch (e) { const x = new Error('KX_AG'); x.ag = true; throw x; }
+    if (!r.ok) { const x = new Error(t || ('HTTP ' + r.status)); if (r.status >= 500) x.ag = true; throw x; }
+    return t ? JSON.parse(t) : null;
+  }
+  const kxAgHatasi = e => !!(e && e.ag);
+  async function kxRpcGuvenli(fn, args, yapildiMi) {
+    try { return await sbRpc(fn, args); }
+    catch (e) {
+      if (!kxAgHatasi(e)) throw e;
+      for (let i = 0; i < 3; i++) {
+        await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+        let s;
+        try { s = await yapildiMi(); } catch (x) { continue; }
+        if (s) return s;
+        throw e; // sunucu okundu: işlem yapılmamış
+      }
+      throw new Error('KX_AG_BELIRSIZ');
+    }
+  }
+
+  const KX_TASIMA_HATA = {
+    KX_YETKI: 'Bu işlem için düzenleyici girişi gerekli.',
+    KX_FORM_YOK: 'Form sunucuda bulunamadı — başka bir cihazda silinmiş ya da aktarılmış olabilir. ⟳ ile listeyi yenileyin. Hiçbir şey değiştirilmedi.',
+    KX_FORM_DEGISTI: 'Form bu arada başka bir cihazda değişti; önizleme güncel değil. Hiçbir şey değiştirilmedi — yeniden yükleyip tekrar bakın.',
+    KX_GECERSIZ: 'Bu işlem bu formda yapılamaz (proje formu, aynı form ya da eksik veri). Hiçbir şey değiştirilmedi.',
+    KX_AYNI_MODEL: 'Form zaten bu modelde. Hiçbir şey değiştirilmedi.',
+    KX_ONAY: 'Onay metni eşleşmedi. Hiçbir şey değiştirilmedi.',
+    KX_SONRADAN_DEGISTI: 'Bu işlemden sonra formda değişiklik yapılmış; geri alma yalnızca işlemden hemen sonra yapılabilir. Önceki hâller sunucudaki yedekte duruyor.',
+    KX_GECMIS_YOK: 'Bu formda geri alınacak taşıma / aktarma yok.',
+    KX_YEDEK_YOK: 'Yedek kaydı bulunamadı; geri alınamaz. Hiçbir şey değiştirilmedi.',
+    KX_YEREL_DEGISIKLIK: 'Formun bu cihazdaki son hâli henüz Supabase\'e yazılamadı. Bağlantıyı kontrol edip formu yeniden kaydedin, sonra tekrar deneyin. Hiçbir şey değiştirilmedi.',
+    KX_AG_BELIRSIZ: 'Bağlantı koptu; işlemin sunucuda yapılıp yapılmadığı doğrulanamadı. İnternet gelince ⟳ ile yenileyip formu kontrol edin.',
+    KX_CEVRIMDISI: '📴 İnternet bağlantısı yok. Hiçbir şey değiştirilmedi.'
+  };
+  function kxTasimaHataMetni(e) {
+    const h = kxSunucuHatasi(e);
+    if (KX_TASIMA_HATA[h.message]) return KX_TASIMA_HATA[h.message];
+    if (h.code === 'PGRST202' || /Could not find the function/i.test(h.message)) {
+      return 'Supabase kurulumu eksik: önce supabase-form-tasima.sql dosyasını Supabase SQL Editor\'da çalıştırın. Hiçbir şey değiştirilmedi.';
+    }
+    if (kxAgHatasi(e)) return 'Sunucuya ulaşılamadı — işlem yapılmadı. İnternet bağlantısını kontrol edip tekrar deneyin.';
+    return 'Beklenmeyen hata: ' + String(h.message || 'bilinmiyor').slice(0, 200);
+  }
+
+  // ── Küçük yardımcılar ──
+  const kxSeriNo = ad => String(ad || '').split('-')[0].trim();
+  // Onay metni karşılaştırması (sunucudaki kx_onay_norm ile aynı): Türkçe büyük harf, İ = I, boşluk yok sayılır
+  const kxOnayNorm = s => String(s || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/\s+/g, '');
+  // Seri uyarısı anahtarı: en az 4 karakter ve içinde rakam olan seri no (ör. 2026065)
+  function kxSeriAnahtar(ad) { const s = kxOnayNorm(kxSeriNo(ad)); return s.length >= 4 && /\d/.test(s) ? s : ''; }
+  const kxKod = r => String((r && r[0]) || '').toUpperCase().trim();
+  const kxParamSatir = r => Array.isArray(r) && r[6] === 1 && !!kxKod(r);
+  const kxDolu = r => !!String((r && r[3]) || '').trim();
+  const kxNotlu = r => !!String((r && r[4]) || '').trim();
+  const kxFotoKod = p => String((p && p.kod) || '').toUpperCase().trim();
+  const kxJsArg = v => kfHEsc(JSON.stringify(String(v)));
+  function kxKodListe(l, n) {
+    n = n || 12;
+    return l.slice(0, n).map(k => '<span class="tsm-kod">' + kfHEsc(k) + '</span>').join('') + (l.length > n ? ' +' + (l.length - n) : '');
+  }
+  function kxTsmTarih(z) {
+    const d = new Date(z);
+    return isNaN(d) ? '' : d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  }
+  function kxYerelYaz(entry) {
+    const forms = kfGetForms();
+    const i = forms.findIndex(f => f.id === entry.id);
+    if (i >= 0) forms[i] = entry; else forms.push(entry);
+    kfSvForms(forms);
+  }
+  async function kxSunucuSatiri(id) {
+    const l = await sbGet('kf_forms', KX_FORM_SEC + '&id=eq.' + encodeURIComponent(id));
+    return Array.isArray(l) && l[0] ? l[0] : null;
+  }
+  // Önizleme için sunucudaki satır. Cihazdaki kopyada buluta yazılmamış değişiklik varsa işlem yapılmaz.
+  async function kxSunucuFormu(id) {
+    const r = await kxSunucuSatiri(id);
+    if (!r) throw new Error('KX_FORM_YOK');
+    const yerel = kfGetForms().find(f => f.id === id);
+    if (yerel && new Date(yerel.updatedAt || yerel.savedAt).getTime() > new Date(r.updated_at || r.saved_at).getTime()) throw new Error('KX_YEREL_DEGISIKLIK');
+    return r;
+  }
+  function kxGecmis(r) { const g = r ? (kfUnpackFormPayload(r.data).tasima || {}).gecmis : null; return Array.isArray(g) ? g : []; }
+  async function kxKayitBekle() {
+    const son = Date.now() + 30000;
+    while (_kfSavingToCloud && Date.now() < son) await new Promise(r => setTimeout(r, 150));
+  }
+
+  // ── Form adındaki model ──
+  // Etiket kelimeleri arka arkaya ve iki yanı harf/rakam değil (ULT M40, "ULT M400" içinde bulunmaz)
+  function kxEtiketRe(etiket) {
+    const p = String(etiket || '').trim().split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return p.length ? new RegExp('(^|[^0-9A-Za-zÇĞİÖŞÜçğıöşü])(' + p.join('\\s*') + ')(?=$|[^0-9A-Za-zÇĞİÖŞÜçğıöşü])', 'i') : null;
+  }
+  // Adda yazan model (en uzun eşleşen etiket); yoksa null
+  function kxAddakiModel(ad) {
+    let en = null;
+    KH_MODELS.forEach(m => { const re = kxEtiketRe(m.label); if (re && re.test(ad) && (!en || m.label.length > en.label.length)) en = m; });
+    return en;
+  }
+  // Adın içindeki eski model adını yenisiyle değiştir (adda yeni model zaten yazıyorsa ad aynen kalır)
+  function kxAdModelDegistir(ad, eskiEtiket, yeniEtiket) {
+    ad = String(ad || '');
+    const yeniRe = kxEtiketRe(yeniEtiket), eskiRe = kxEtiketRe(eskiEtiket);
+    if (!yeniEtiket || (yeniRe && yeniRe.test(ad)) || !eskiRe || !eskiRe.test(ad)) return ad;
+    return ad.replace(eskiRe, (t, on) => on + yeniEtiket);
+  }
+
+  // ── Önizleme hesapları ──
+  // Modeli değiştir: hedef modelin havuzdaki maddeleri sırasıyla gelir; KOD'u formda olanların sonucu,
+  // durum notu ve referans geçmişi aynen taşınır. Hedefte olmayan maddeler formdan çıkar (sunucu yedeğinde kalır).
+  function kxTasimaPlanModel(kaynak, hedefModelId) {
+    const params = khGetModelParams(hedefModelId);
+    const hedefKod = new Set(params.map(p => String(p.kod || '').toUpperCase().trim()).filter(Boolean));
+    const satirlar = kfFormGetRows(kaynak);
+    const eski = new Map();
+    satirlar.forEach(r => { if (kxParamSatir(r) && !eski.has(kxKod(r))) eski.set(kxKod(r), r); });
+    const kontrolcu = kxPersonel().kontrolcu || 'FATİH GÜRAL';
+    let tasinan = 0, doluTasinan = 0;
+    const yeniBos = [];
+    const rows = params.map(p => {
+      const k = String(p.kod || '').toUpperCase().trim();
+      const o = eski.get(k);
+      if (o) { tasinan++; if (kxDolu(o)) doluTasinan++; }
+      const x = o || [];
+      // K9013 (kalite kontrolcü): formda yazılıysa aynen kalır, yoksa Ayarlar'daki kontrolcü
+      const sonuc = k === 'K9013' && !String(x[3] || '').trim() ? kontrolcu : (x[3] || '');
+      if (!o && !String(sonuc).trim()) yeniBos.push(p.kod);
+      return [p.kod, p.aciklama, p.grup, sonuc, x[4] || '', x[5] || '', 1, p.alanTuru || ''];
+    });
+    const gidenDolu = [];
+    satirlar.forEach(r => {
+      if (kxParamSatir(r)) { if (!hedefKod.has(kxKod(r)) && (kxDolu(r) || kxNotlu(r))) gidenDolu.push(kxKod(r)); }
+      else if (Array.isArray(r) && r.slice(0, 6).some(v => String(v == null ? '' : v).trim())) gidenDolu.push(String(r[0] || '').trim() || 'serbest satır');
+    });
+    const fotolar = kfFormGetPhotos(kaynak);
+    const photos = fotolar.filter(p => !kxFotoKod(p) || hedefKod.has(kxFotoKod(p)));
+    const durum = kfFormGetStatus(kaynak);
+    const status = durum === 'tamamlandi' && yeniBos.length ? 'taslak' : durum;
+    const m0 = KH_MODELS.find(m => m.id === kaynak.modelId), m1 = KH_MODELS.find(m => m.id === hedefModelId);
+    let onerilenAd = kxAdModelDegistir(kaynak.name, m0 ? m0.label : (kaynak.modelLabel || ''), m1 ? m1.label : '');
+    if (onerilenAd.length > 60) onerilenAd = String(kaynak.name || '');
+    const fotoGiden = fotolar.length - photos.length;
+    return {
+      rows, photos, status, tasinan, doluTasinan, yeniBos, gidenDolu, fotoGiden, onerilenAd,
+      ozet: { tasinan, dolu_tasinan: doluTasinan, yeni_bos: yeniBos.length, yeni_kodlar: yeniBos.slice(0, 40), giden_dolu: gidenDolu.length, giden_kodlar: gidenDolu.slice(0, 40), foto: photos.length, foto_giden: fotoGiden }
+    };
+  }
+  // Aktar: hedef formun satırları aynen kalır; hedefte boş olan maddeler kaynaktan doldurulur.
+  // İki formda da dolu ve farklı olan maddede varsayılan hedefteki değer kalır; yalnız hedefte KD (kapsam dışı)
+  // yazıp kaynakta gerçek sonuç olan maddede varsayılan kaynaktakidir (aynı makinede ölçülmüş değer).
+  // secim[KOD] = 'hedef' | 'kaynak' varsayılanı değiştirir.
+  const kxKdMi = v => String(v || '').trim().toLocaleUpperCase('tr-TR') === 'KD';
+  function kxTasimaPlanAktar(kaynak, hedef, secim) {
+    secim = secim || {};
+    const kRows = kfFormGetRows(kaynak), hRows = kfFormGetRows(hedef);
+    const kMap = new Map();
+    kRows.forEach(r => { if (kxParamSatir(r) && !kMap.has(kxKod(r))) kMap.set(kxKod(r), r); });
+    const hKod = new Set(hRows.filter(kxParamSatir).map(kxKod));
+    const esit = (a, b) => String(a || '').trim().toLocaleUpperCase('tr-TR') === String(b || '').trim().toLocaleUpperCase('tr-TR');
+    let doldurulan = 0, ayni = 0, kaynaktan = 0;
+    const cakismalar = [];
+    const rows = hRows.map(r0 => {
+      if (!kxParamSatir(r0)) return r0;
+      const r = r0.slice();
+      const k = kxKod(r), s = kMap.get(k);
+      if (!s || !kxDolu(s)) return r;
+      if (!kxDolu(r)) {
+        r[3] = s[3];
+        if (kxNotlu(s)) r[4] = s[4];
+        if (String(s[5] || '').trim()) r[5] = s[5];
+        doldurulan++;
+        return r;
+      }
+      if (esit(r[3], s[3])) { if (!kxNotlu(r) && kxNotlu(s)) r[4] = s[4]; ayni++; return r; }
+      const kd = kxKdMi(r[3]) && !kxKdMi(s[3]);
+      const secilen = secim[k] === 'kaynak' || secim[k] === 'hedef' ? secim[k] : (kd ? 'kaynak' : 'hedef');
+      cakismalar.push({ anahtar: k, kod: String(r[0] || ''), aciklama: String(r[1] || ''), hedef: String(r[3]), kaynak: String(s[3]), secilen, kd });
+      if (secilen === 'kaynak') { r[3] = s[3]; r[4] = s[4] || ''; if (String(s[5] || '').trim()) r[5] = s[5]; kaynaktan++; }
+      return r;
+    });
+    const hedefteYok = [];
+    kRows.forEach(r => {
+      if (kxParamSatir(r)) { if (!hKod.has(kxKod(r)) && (kxDolu(r) || kxNotlu(r))) hedefteYok.push(kxKod(r)); }
+      else if (Array.isArray(r) && r.slice(0, 6).some(v => String(v == null ? '' : v).trim())) hedefteYok.push(String(r[0] || '').trim() || 'serbest satır');
+    });
+    const hFoto = kfFormGetPhotos(hedef), kFoto = kfFormGetPhotos(kaynak);
+    const fotoId = new Set(hFoto.map(p => p.id));
+    const yeniFoto = kFoto.filter(p => !fotoId.has(p.id));
+    const eklenen = yeniFoto.filter(p => !kxFotoKod(p) || hKod.has(kxFotoKod(p)));
+    const hn = kfFormGetNotes(hedef), kn = kfFormGetNotes(kaynak);
+    const birles = (a, b) => { const g = new Set(a.map(x => JSON.stringify(x))); return a.concat(b.filter(x => !g.has(JSON.stringify(x)))); };
+    const notes = { aksilikler: birles(hn.aksilikler, kn.aksilikler), revizeler: birles(hn.revizeler, kn.revizeler) };
+    const notEklenen = notes.aksilikler.length + notes.revizeler.length - hn.aksilikler.length - hn.revizeler.length;
+    const hs = kfFormGetSure(hedef), ks = kfFormGetSure(kaynak);
+    const sure = hs && hs.start ? hs : (ks && ks.start ? ks : (hs || {}));
+    const hc = kfFormGetCihazlar(hedef), hcId = new Set(hc.map(c => c && c.id));
+    const cihazlar = hc.concat(kfFormGetCihazlar(kaynak).filter(c => c && !hcId.has(c.id)));
+    const fotoGiden = yeniFoto.length - eklenen.length;
+    return {
+      rows, photos: hFoto.concat(eklenen), notes, sure, cihazlar, akim3: hedef.akim3 === true || kaynak.akim3 === true, status: kfFormGetStatus(hedef),
+      doldurulan, ayni, kaynaktan, cakismalar, hedefteYok, eklenenFoto: eklenen.length, fotoGiden, notEklenen,
+      ozet: { doldurulan, ayni, cakisma: cakismalar.length, kaynaktan, hedefte_yok: hedefteYok.length, hedefte_yok_kodlar: hedefteYok.slice(0, 40), foto_eklenen: eklenen.length, foto_giden: fotoGiden, not_eklenen: notEklenen }
+    };
+  }
+  // Aynı seri numaralı diğer model formları (en son değişen önce)
+  function kxAyniSeriFormlar(satir) {
+    const sa = kxSeriAnahtar(satir && satir.name);
+    if (!sa) return [];
+    return kfGetForms().filter(f => f.id !== satir.id && !String(f.modelId || '').startsWith('proje:') && kxSeriAnahtar(f.name) === sa)
+      .sort((a, b) => new Date(b.updatedAt || b.savedAt) - new Date(a.updatedAt || a.savedAt));
+  }
+
+  // ── Pencere ──
+  function tsmYeni() { _tsmCb = []; }
+  function tsmCb(i) { const f = _tsmCb[i]; if (typeof f === 'function') f(); }
+  function tsmLink(metin, fn) { _tsmCb.push(fn); return `<button type="button" class="tsm-link" onclick="tsmCb(${_tsmCb.length - 1})">${kfHEsc(metin)}</button>`; }
+  function tsmSecenek(ikon, baslik, alt, fn) {
+    _tsmCb.push(fn);
+    return `<button type="button" class="kxm-choice" onclick="tsmCb(${_tsmCb.length - 1})"><span>${ikon}</span><b>${kfHEsc(baslik)}</b><small>${kfHEsc(alt)}</small></button>`;
+  }
+  function tsmAc(html, kilitli) {
+    let ov = document.getElementById('kx-tsm');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'kx-tsm';
+      ov.className = 'tsm-ov';
+      ov.addEventListener('click', e => { if (e.target === ov && !ov._kilitli) tsmKapat(); });
+      document.body.appendChild(ov);
+    }
+    ov._kilitli = !!kilitli;
+    ov.innerHTML = '<div class="tsm" role="dialog" aria-modal="true">' + html + '</div>';
+    ov.style.display = 'flex';
+    return ov;
+  }
+  function tsmCizKoru(html) {
+    const g0 = document.querySelector('#kx-tsm .tsm-govde'), st = g0 ? g0.scrollTop : 0;
+    tsmAc(html);
+    const g1 = document.querySelector('#kx-tsm .tsm-govde');
+    if (g1) g1.scrollTop = st;
+  }
+  function tsmKapat() {
+    _kxTsmJeton++;
+    _tsm = null;
+    const ov = document.getElementById('kx-tsm');
+    if (ov) { ov.style.display = 'none'; ov.innerHTML = ''; ov._kilitli = false; }
+  }
+  function tsmYukleniyor(metin) {
+    tsmAc(`<div class="tsm-bas"><b>↪ Formu taşı / aktar</b><button type="button" class="tsm-x" onclick="tsmKapat()" aria-label="Kapat">✕</button></div><div class="tsm-govde"><div class="tsm-yuk"><div class="kxm-spin"></div>${kfHEsc(metin)}</div></div>`);
+  }
+  function tsmHata(e) {
+    _tsm = null;
+    tsmAc(`<div class="tsm-bas"><b>⚠️ İşlem yapılamadı</b><button type="button" class="tsm-x" onclick="tsmKapat()" aria-label="Kapat">✕</button></div><div class="tsm-govde"><div class="tsm-hata">${kfHEsc(kxTasimaHataMetni(e))}</div></div><div class="tsm-alt"><button type="button" class="tsm-btn" onclick="tsmKapat()">Kapat</button></div>`);
+  }
+  // Ayrı bilgi penceresi (taşıma penceresinin de üstünde)
+  function tsmUyari(html) {
+    let ov = document.getElementById('kx-tsm-uyari');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'kx-tsm-uyari';
+      ov.className = 'tsm-ov tsm-ov-ust';
+      ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+      document.body.appendChild(ov);
+    }
+    ov.dataset.tur = '';
+    ov.innerHTML = '<div class="tsm" role="alertdialog" aria-modal="true">' + html + '<div class="tsm-alt"><button type="button" class="tsm-btn tsm-ana" onclick="document.getElementById(\'kx-tsm-uyari\').style.display=\'none\'">Tamam</button></div></div>';
+    ov.style.display = 'flex';
+  }
+  // Escape: model seçici açıksa ona bırakılır (pencere kapanmaz); işlem sürerken pencere kapanmaz
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const mp = document.getElementById('kx-mp');
+    if (mp && mp.style.display === 'flex') return;
+    const u = document.getElementById('kx-tsm-uyari');
+    if (u && u.style.display === 'flex') { u.style.display = 'none'; e.stopPropagation(); return; }
+    const ov = document.getElementById('kx-tsm');
+    if (ov && ov.style.display === 'flex') { if (!ov._kilitli) tsmKapat(); e.stopPropagation(); }
+  }, true);
+
+  function kxTsmOnayHtml(t) {
+    return `<div class="tsm-onay"><label for="tsm-onay-i">Onaylamak için aşağıya yazın: <b>${kfHEsc(t.beklenen)}</b></label>`
+      + `<input id="tsm-onay-i" class="tsm-onay-i" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${kfHEsc(t.onay)}" oninput="kxTsmOnay(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();kxTsmTamam();}"></div>`;
+  }
+  function kxTsmOnayKontrol() {
+    const t = _tsm, b = document.getElementById('tsm-ok'), i = document.getElementById('tsm-onay-i');
+    const ok = !!(t && t.plan && t.beklenen && !t.mesgul && !t.bayat && kxOnayNorm(t.onay) === kxOnayNorm(t.beklenen));
+    if (b) b.disabled = !ok;
+    if (i) i.classList.toggle('tamam', ok);
+  }
+  function kxTsmOnay(v) { if (!_tsm) return; _tsm.onay = String(v || ''); kxTsmOnayKontrol(); }
+  function kxTsmTamam() { if (!_tsm) return; if (_tsm.tur === 'geri') kxGeriAlUygula(); else kxTsmUygula(); }
+  function kxTsmMesgul(on) {
+    const ov = document.getElementById('kx-tsm');
+    if (!ov) return;
+    ov._kilitli = !!on;
+    ov.querySelectorAll('.tsm button, .tsm input').forEach(b => {
+      if (on) { b.dataset.tsmOnce = b.disabled ? '1' : '0'; b.disabled = true; }
+      else if (b.dataset.tsmOnce !== undefined) { b.disabled = b.dataset.tsmOnce === '1'; delete b.dataset.tsmOnce; }
+    });
+    const ok = document.getElementById('tsm-ok');
+    if (ok) {
+      if (on) { ok.dataset.tsmMetin = ok.innerHTML; ok.innerHTML = 'İşleniyor…'; }
+      else if (ok.dataset.tsmMetin) { ok.innerHTML = ok.dataset.tsmMetin; delete ok.dataset.tsmMetin; }
+    }
+    if (!on) kxTsmOnayKontrol();
+  }
+  function kxTsmHataGoster(e) {
+    const t = _tsm, m = kxSunucuHatasi(e).message;
+    if (t && ['KX_FORM_DEGISTI', 'KX_FORM_YOK', 'KX_SONRADAN_DEGISTI', 'KX_GECMIS_YOK', 'KX_AG_BELIRSIZ'].includes(m)) t.bayat = true;
+    kxTsmMesgul(false);
+    const el = document.getElementById('tsm-hata');
+    if (!el) { tsmHata(e); return; }
+    el.innerHTML = `<div class="tsm-hata">${kfHEsc(kxTasimaHataMetni(e))}${m === 'KX_FORM_DEGISTI' ? ' <button type="button" class="tsm-link" onclick="kxTsmYeniden()">Yeniden yükle</button>' : ''}</div>`;
+    const g = document.querySelector('#kx-tsm .tsm-govde');
+    if (g) g.scrollTop = 0;
+  }
+  function kxTsmYeniden() {
+    const t = _tsm;
+    if (!t) return;
+    tsmKapat();
+    if (t.tur === 'geri') kxGeriAlAc();
+    else kxTasiAc({ kaynakId: t.kaynak.id, hedefId: t.mod === 'aktar' ? t.hedefId : null, hedefModel: t.mod === 'model' ? t.hedefModel : null, mod: t.mod });
+  }
+
+  // ── Formu taşı / aktar penceresi ──
+  // opts: { kaynakId (varsayılan: açık form), hedefModel, hedefId, mod: 'model' | 'aktar' }
+  async function kxTasiAc(opts) {
+    opts = opts || {};
+    if (!isEditor()) { kfToast('Bu işlem için düzenleyici girişi gerekli.'); return; }
+    if (currentPage !== 'kalite-formu') { kfToast('Formu taşı / aktar Kalite Formu sayfasında kullanılır.'); return; }
+    if (!opts.kaynakId && !window.kfCurrentSaveId) {
+      // Kaydedilmemiş form: sunucuda bir şey yok — veriler ekranda yeni modele taşınır
+      if (!kfFormHasData()) { kfToast('Formda taşınacak veri yok — modeli üstteki Model düğmesinden seçin.'); return; }
+      kxMpSecici(id => { if (id && id !== window.kfCurrentModel) kxModelDegisSor(id); }, window.kfCurrentModel);
+      return;
+    }
+    if (!navigator.onLine) { kfToast('📴 Bu işlem için internet bağlantısı gerekli.'); return; }
+    if (!(KH.paramData || []).some(r => r && r[0])) { kfToast('Kalite havuzu henüz yüklenmedi — biraz sonra tekrar deneyin.'); return; }
+    tsmKapat();
+    const jeton = ++_kxTsmJeton;
+    tsmYukleniyor('Form sunucudan okunuyor…');
+    try {
+      // Açık formdaki kaydedilmemiş değişiklikler önce kaydedilir; bekleyen her şey buluta yazılır
+      if (window.kfCurrentSaveId && kfHasUnsavedChanges()) await kfDoSave(window.kfCurrentSaveName, false);
+      await kxKayitBekle();
+      await kfSbSync();
+      if (jeton !== _kxTsmJeton) return;
+      const kaynakId = opts.kaynakId || window.kfCurrentSaveId;
+      const kaynak = await kxSunucuFormu(kaynakId);
+      if (jeton !== _kxTsmJeton) return;
+      if (String(kaynak.model_id || '').startsWith('proje:')) throw new Error('KX_GECERSIZ');
+      const t = { tur: 'tasi', kaynak, mod: 'model', hedefModel: null, hedefId: null, hedef: null, hedefHata: null, secim: {}, adGuncelle: true, ara: '', digerAcik: false, onay: '', plan: null, beklenen: '' };
+      if (opts.hedefId && opts.hedefId !== kaynakId) { t.mod = 'aktar'; t.hedefId = opts.hedefId; }
+      else if (opts.hedefModel) {
+        t.hedefModel = opts.hedefModel;
+        // Bu makinenin hedef modelde formu zaten varsa önerilen yol o forma aktarmak
+        const ayni = kxAyniSeriFormlar(kaynak).filter(f => f.modelId === opts.hedefModel);
+        if (ayni.length && opts.mod !== 'model') { t.mod = 'aktar'; t.hedefId = ayni[0].id; }
+      }
+      if (t.hedefId) {
+        try { t.hedef = await kxSunucuFormu(t.hedefId); } catch (e) { t.hedefHata = kxTasimaHataMetni(e); }
+        if (jeton !== _kxTsmJeton) return;
+      }
+      _tsm = t;
+      kxTsmCiz();
+    } catch (e) {
+      if (jeton !== _kxTsmJeton) return;
+      console.warn('[KaliteX] Taşıma penceresi açılamadı:', kxSunucuHatasi(e).message);
+      tsmHata(e);
+    }
+  }
+  function kxTsmCiz() {
+    const t = _tsm;
+    if (!t || t.tur !== 'tasi') return;
+    tsmYeni();
+    const esc = kfHEsc;
+    const K = kfSatirdanKayit(t.kaynak);
+    const kpr = kfFormProgress(kfFormGetRows(K));
+    let h = `<div class="tsm-bas"><b>↪ Formu taşı / aktar</b><button type="button" class="tsm-x" onclick="tsmKapat()" aria-label="Kapat">✕</button></div><div class="tsm-govde"><div id="tsm-hata"></div>`;
+    h += `<div class="tsm-form"><small>${t.mod === 'aktar' ? 'Aktarılacak form (kaynak)' : 'Form'}</small><b>${esc(K.name)}</b><span>${esc(K.modelLabel || '')} · ${kpr.filled}/${kpr.total} dolu · 📷 ${kfFormGetPhotos(K).length}</span></div>`;
+    h += `<div class="tsm-sek"><button type="button" class="${t.mod === 'model' ? 'on' : ''}" onclick="kxTsmMod('model')">Modelini değiştir</button><button type="button" class="${t.mod === 'aktar' ? 'on' : ''}" onclick="kxTsmMod('aktar')">Başka forma aktar</button></div>`;
+    t.plan = null; t.beklenen = '';
+    h += t.mod === 'model' ? kxTsmModelHtml(t, K) : kxTsmAktarHtml(t, K);
+    if (t.plan) h += kxTsmOnayHtml(t);
+    h += `</div><div class="tsm-alt"><button type="button" class="tsm-btn" onclick="tsmKapat()">Vazgeç</button><button type="button" id="tsm-ok" class="tsm-btn tsm-ana" disabled onclick="kxTsmTamam()">${t.mod === 'model' ? '↪ Taşı' : '⇢ Aktar'}</button></div>`;
+    tsmCizKoru(h);
+    kxTsmOnayKontrol();
+  }
+  function kxTsmModelHtml(t, K) {
+    const esc = kfHEsc;
+    const hm = t.hedefModel ? KH_MODELS.find(m => m.id === t.hedefModel) : null;
+    let h = `<div class="tsm-sat"><span class="tsm-l">Yeni model</span><button type="button" class="tsm-msec" onclick="kxTsmModelSec()">${hm ? esc(khModelAd(hm)) : 'Model seç…'} ▾</button></div>`;
+    if (!hm) return h + '<div class="tsm-not">Formun taşınacağı modeli seçin. Maddeler KOD ile eşleşir: iki modelde de olan maddeler aynen taşınır, yeni modelde olmayanlar formdan çıkar (yedekte kalır), yalnız yeni modelde olanlar boş gelir.</div>';
+    const engel = hm.id === K.modelId ? 'Form zaten bu modelde.'
+      : hm.eski ? 'Eski modele taşınamaz — güncel bir model seçin.'
+      : !khGetModelParams(hm.id).length ? hm.label + ' modeline havuzda henüz madde atanmamış.' : '';
+    if (engel) return h + `<div class="tsm-uyar">${esc(engel)}</div>`;
+    const p = kxTasimaPlanModel(K, hm.id);
+    const ayni = kxAyniSeriFormlar(t.kaynak).filter(f => f.modelId === hm.id);
+    if (ayni.length) {
+      const hid = ayni[0].id;
+      h += `<div class="tsm-sari">Bu makinenin <b>${esc(hm.label)}</b> formu zaten var: <b>${esc(ayni[0].name)}</b>. Taşırsanız aynı makine için iki ayrı ${esc(hm.label)} formu olur. `
+        + tsmLink('O forma aktar →', () => { if (!_tsm || _tsm.mesgul) return; _tsm.mod = 'aktar'; kxTsmHedefYukle(hid); }) + '</div>';
+    }
+    const once = kfFormProgress(kfFormGetRows(K)), sonra = kfFormProgress(p.rows);
+    h += `<div class="tsm-ok">${esc(K.modelLabel || '')} → ${esc(hm.label)}</div><ul class="tsm-liste">`
+      + `<li>✓ <b>${p.tasinan}</b> madde iki modelde de var; <b>${p.doluTasinan}</b> dolu madde aynen taşınır (sonuç, durum notu, referans geçmişi)</li>`
+      + (p.yeniBos.length ? `<li>＋ <b>${p.yeniBos.length}</b> madde yalnız ${esc(hm.label)} modelinde, boş gelir: ${kxKodListe(p.yeniBos)}</li>` : '')
+      + (p.gidenDolu.length
+        ? `<li class="kirmizi">− <b>${p.gidenDolu.length}</b> dolu madde ${esc(hm.label)} modelinde yok, formdan çıkar (sunucudaki yedekte kalır, Geri al ile döner): ${kxKodListe(p.gidenDolu)}</li>`
+        : '<li>✓ Formdan çıkan dolu madde yok</li>')
+      + `<li>📷 ${p.photos.length} fotoğraf formda kalır${p.fotoGiden ? ` · <span class="tsm-kirmizi">${p.fotoGiden} fotoğraf çıkar (yedekte kalır)</span>` : ''}</li>`
+      + (p.status !== kfFormGetStatus(K) ? '<li>Durum: Tamamlandı → <b>Taslak</b> (yeni boş maddeler var)</li>' : '')
+      + `<li>Doluluk: ${once.filled}/${once.total} → <b>${sonra.filled}/${sonra.total}</b></li></ul>`;
+    if (p.onerilenAd !== K.name) {
+      h += `<label class="tsm-cb"><input type="checkbox" id="tsm-ad-cb" ${t.adGuncelle ? 'checked' : ''} onchange="if(_tsm)_tsm.adGuncelle=this.checked"><span>Formun adını da güncelle: <b>${esc(p.onerilenAd)}</b></span></label>`;
+    }
+    t.plan = p;
+    t.beklenen = kxSeriNo(K.name) + ' ' + hm.label;
+    return h;
+  }
+  function kxTsmAdayHtml(f, secili) {
+    const pr = kfFormProgress(kfFormGetRows(f));
+    return `<button type="button" class="tsm-aday${f.id === secili ? ' on' : ''}" onclick="kxTsmHedefSec(${kxJsArg(f.id)})"><b>${kfHEsc(f.name)}</b>`
+      + `<span>${kfHEsc(f.modelLabel || '')} · ${pr.filled}/${pr.total} dolu · 📷 ${kfFormGetPhotos(f).length} · ${kfHEsc(kxTsmTarih(f.updatedAt || f.savedAt))}</span></button>`;
+  }
+  function kxTsmAktarHtml(t, K) {
+    const esc = kfHEsc;
+    const adaylar = kxAyniSeriFormlar(t.kaynak);
+    if (t.hedefId && !adaylar.some(f => f.id === t.hedefId)) {
+      const f = kfGetForms().find(x => x.id === t.hedefId) || (t.hedef ? kfSatirdanKayit(t.hedef) : null);
+      if (f) adaylar.unshift(f);
+    }
+    let h = '<div class="tsm-l">Hedef form (kalır)</div>';
+    h += adaylar.length ? adaylar.map(f => kxTsmAdayHtml(f, t.hedefId)).join('') : '<div class="tsm-not">Aynı seri numaralı başka form yok.</div>';
+    h += `<button type="button" class="tsm-diger" onclick="kxTsmDiger()">${t.digerAcik ? '▴' : '▾'} Başka bir form seç</button>`;
+    if (t.digerAcik) h += `<input id="tsm-ara" class="tsm-ara" type="search" autocomplete="off" placeholder="Seri no veya model ara…" value="${esc(t.ara)}" oninput="kxTsmAra(this.value)"><div id="tsm-ara-l">${kxTsmAraListe()}</div>`;
+    if (!t.hedefId) return h;
+    if (t.hedefHata) return h + `<div class="tsm-uyar">${esc(t.hedefHata)}</div>`;
+    if (!t.hedef) return h + '<div class="tsm-yuk"><div class="kxm-spin"></div>Hedef form okunuyor…</div>';
+    const H = kfSatirdanKayit(t.hedef);
+    const p = kxTasimaPlanAktar(K, H, t.secim);
+    const once = kfFormProgress(kfFormGetRows(H)), sonra = kfFormProgress(p.rows);
+    h += `<div class="tsm-yon"><div><small>Kaynak — listeden kalkar</small><b>${esc(K.name)}</b><span>${esc(K.modelLabel || '')}</span></div>`
+      + '<button type="button" class="tsm-takas" onclick="kxTsmYonDegis()" title="Yönü değiştir" aria-label="Yönü değiştir">⇄</button>'
+      + `<div><small>Hedef — kalır</small><b>${esc(H.name)}</b><span>${esc(H.modelLabel || '')}</span></div></div>`;
+    h += '<ul class="tsm-liste">'
+      + `<li>✓ Hedefte boş olan <b>${p.doldurulan}</b> madde kaynaktan doldurulur</li>`
+      + (p.kaynaktan ? `<li>↻ <b>${p.kaynaktan}</b> maddede hedefteki sonucun yerine kaynaktaki yazılır (aşağıdaki seçim)</li>` : '')
+      + (p.ayni ? `<li>= <b>${p.ayni}</b> maddede iki form aynı</li>` : '')
+      + (p.hedefteYok.length
+        ? `<li class="kirmizi">− Kaynaktaki <b>${p.hedefteYok.length}</b> dolu madde hedefin modelinde (${esc(H.modelLabel || '')}) yok, aktarılmaz (kaynağın yedeğinde kalır): ${kxKodListe(p.hedefteYok)}</li>`
+        : '<li>✓ Kaynaktaki dolu maddelerin hepsi hedefte var</li>')
+      + `<li>📷 ${p.eklenenFoto ? '+' + p.eklenenFoto + ' fotoğraf → ' : ''}toplam <b>${p.photos.length}</b> fotoğraf${p.fotoGiden ? ` · <span class="tsm-kirmizi">${p.fotoGiden} fotoğraf aktarılmaz</span>` : ''}</li>`
+      + (p.notEklenen ? `<li>📝 +${p.notEklenen} not (aksilik / revize)</li>` : '')
+      + `<li>Hedefin doluluğu: ${once.filled}/${once.total} → <b>${sonra.filled}/${sonra.total}</b></li>`
+      + '<li>🗂 Kaynak form listeden kalkar; tam hâli sunucuda yedeklenir. Geri al ile iki form da bugünkü hâline döner.</li></ul>';
+    if (p.cakismalar.length) {
+      h += `<div class="tsm-l">İki formda farklı olan ${p.cakismalar.length} madde — hangisi kalsın?</div>`;
+      if (p.cakismalar.length > 1) {
+        const hepsiH = p.cakismalar.every(c => c.secilen === 'hedef'), hepsiK = p.cakismalar.every(c => c.secilen === 'kaynak');
+        h += `<div class="tsm-hepsi"><span>Hepsinde:</span><button type="button" class="${hepsiH ? 'on' : ''}" onclick="kxTsmSecimHepsi('hedef')">Hedefteki</button><button type="button" class="${hepsiK ? 'on' : ''}" onclick="kxTsmSecimHepsi('kaynak')">Kaynaktaki</button></div>`;
+      }
+      const kdSay = p.cakismalar.filter(c => c.kd).length;
+      if (kdSay) h += `<div class="tsm-not">Hedefte <b>KD</b> (kapsam dışı) yazan ${kdSay} maddede kaynaktaki sonuç seçili gelir.</div>`;
+      h += p.cakismalar.map(c => {
+        const kay = c.secilen === 'kaynak';
+        return `<div class="tsm-cak"><div class="tsm-cak-k"><b>${esc(c.kod)}</b> ${esc(c.aciklama)}</div><div class="tsm-cak-s">`
+          + `<button type="button" class="${kay ? '' : 'on'}" onclick="kxTsmSecim(${kxJsArg(c.anahtar)},'hedef')"><small>Hedefteki</small>${esc(c.hedef)}</button>`
+          + `<button type="button" class="${kay ? 'on' : ''}" onclick="kxTsmSecim(${kxJsArg(c.anahtar)},'kaynak')"><small>Kaynaktaki</small>${esc(c.kaynak)}</button></div></div>`;
+      }).join('');
+    }
+    t.plan = p;
+    t.beklenen = kxSeriNo(K.name) + ' ' + (H.modelLabel || '');
+    return h;
+  }
+  function kxTsmAraListe() {
+    const t = _tsm;
+    if (!t) return '';
+    const q = kxOnayNorm(t.ara);
+    const l = kfGetForms()
+      .filter(f => f.id !== t.kaynak.id && !String(f.modelId || '').startsWith('proje:') && (!q || kxOnayNorm(f.name + ' ' + (f.modelLabel || '')).includes(q)))
+      .sort((a, b) => new Date(b.updatedAt || b.savedAt) - new Date(a.updatedAt || a.savedAt)).slice(0, 25);
+    return l.length ? l.map(f => kxTsmAdayHtml(f, t.hedefId)).join('') : '<div class="tsm-not">Eşleşen form yok.</div>';
+  }
+  function kxTsmAra(v) { if (!_tsm) return; _tsm.ara = String(v || ''); const el = document.getElementById('tsm-ara-l'); if (el) el.innerHTML = kxTsmAraListe(); }
+  function kxTsmDiger() { if (!_tsm || _tsm.mesgul) return; _tsm.digerAcik = !_tsm.digerAcik; kxTsmCiz(); }
+  function kxTsmMod(m) { const t = _tsm; if (!t || t.mesgul || t.mod === m) return; t.mod = m; t.onay = ''; t.bayat = false; kxTsmCiz(); }
+  function kxTsmSecim(k, v) { const t = _tsm; if (!t || t.mesgul) return; t.secim[k] = v; kxTsmCiz(); }
+  function kxTsmSecimHepsi(v) {
+    const t = _tsm;
+    if (!t || t.mesgul || !t.plan || !Array.isArray(t.plan.cakismalar)) return;
+    t.plan.cakismalar.forEach(c => { t.secim[c.anahtar] = v; });
+    kxTsmCiz();
+  }
+  function kxTsmHedefSec(id) { const t = _tsm; if (!t || t.mesgul || (id === t.hedefId && t.hedef)) return; kxTsmHedefYukle(id); }
+  function kxTsmModelSec() {
+    const t = _tsm;
+    if (!t || t.mesgul) return;
+    kxMpSecici(id => { if (_tsm !== t) return; t.hedefModel = id; t.onay = ''; t.bayat = false; kxTsmCiz(); }, t.hedefModel || t.kaynak.model_id);
+  }
+  async function kxTsmHedefYukle(id) {
+    const t = _tsm;
+    if (!t || t.mesgul) return;
+    t.hedefId = id; t.hedef = null; t.hedefHata = null; t.secim = {}; t.onay = ''; t.bayat = false;
+    kxTsmCiz();
+    try { const r = await kxSunucuFormu(id); if (_tsm !== t || t.hedefId !== id) return; t.hedef = r; }
+    catch (e) { if (_tsm !== t || t.hedefId !== id) return; t.hedefHata = kxTasimaHataMetni(e); }
+    kxTsmCiz();
+  }
+  function kxTsmYonDegis() {
+    const t = _tsm;
+    if (!t || t.mesgul || !t.hedef) return;
+    const k = t.kaynak;
+    t.kaynak = t.hedef; t.hedef = k; t.hedefId = k.id; t.secim = {}; t.onay = ''; t.bayat = false;
+    kxTsmCiz();
+  }
+  async function kxTsmUygula() {
+    const t = _tsm;
+    if (!t || t.tur !== 'tasi' || t.mesgul || t.bayat || !t.plan || kxOnayNorm(t.onay) !== kxOnayNorm(t.beklenen)) return;
+    if (!navigator.onLine) { kxTsmHataGoster(new Error('KX_CEVRIMDISI')); return; }
+    t.mesgul = true;
+    kxTsmMesgul(true);
+    const K = kfSatirdanKayit(t.kaynak), p = t.plan, mod = t.mod;
+    try {
+      let satir, kaldir = null;
+      if (mod === 'model') {
+        const hm = KH_MODELS.find(m => m.id === t.hedefModel);
+        const ad = p.onerilenAd !== K.name && t.adGuncelle ? p.onerilenAd : K.name;
+        const args = {
+          p_id: K.id, p_beklenen: t.kaynak.updated_at, p_model_id: hm.id, p_model_label: hm.label, p_ad: ad,
+          p_data: kfPackFormPayload(p.rows, kfFormGetNotes(K), { status: p.status, photos: p.photos, sure: kfFormGetSure(K), cihazlar: kfFormGetCihazlar(K), akim3: K.akim3 === true }),
+          p_ozet: p.ozet, p_onay: t.onay
+        };
+        satir = await kxRpcGuvenli('kx_form_tasi', args, async () => {
+          const r = await kxSunucuSatiri(K.id);
+          const g = kxGecmis(r), son = g[g.length - 1];
+          return r && r.model_id === hm.id && son && son.tur === 'model' && Date.parse(son.zaman) === Date.parse(r.updated_at)
+            && Date.parse(r.updated_at) !== Date.parse(t.kaynak.updated_at) ? r : null;
+        });
+      } else {
+        const H = kfSatirdanKayit(t.hedef);
+        const args = {
+          p_kaynak: K.id, p_kaynak_beklenen: t.kaynak.updated_at, p_hedef: H.id, p_hedef_beklenen: t.hedef.updated_at,
+          p_data: kfPackFormPayload(p.rows, p.notes, { status: p.status, photos: p.photos, sure: p.sure, cihazlar: p.cihazlar, akim3: p.akim3 }),
+          p_ozet: p.ozet, p_onay: t.onay
+        };
+        satir = await kxRpcGuvenli('kx_form_aktar', args, async () => {
+          if (await kxSunucuSatiri(K.id)) return null;
+          const r = await kxSunucuSatiri(H.id);
+          const g = kxGecmis(r), son = g[g.length - 1];
+          return r && son && son.tur === 'aktarma' && son.kaynak_id === K.id && Date.parse(son.zaman) === Date.parse(r.updated_at) ? r : null;
+        });
+        kaldir = K.id;
+      }
+      const yeni = kfSatirdanKayit(satir);
+      kxYerelYaz(yeni);
+      if (kaldir) {
+        kfSvForms(kfGetForms().filter(f => f.id !== kaldir));
+        kfSetDeletedIds(kfGetDeletedIds().filter(x => x !== kaldir));
+      }
+      tsmKapat();
+      kfDoLoad(yeni.id);
+      if (mod === 'model') kxSonModelEkle(yeni.modelId);
+      kfToast(mod === 'model' ? '✓ Form ' + (yeni.modelLabel || '') + ' modeline taşındı' : '✓ Aktarıldı — ' + yeni.name, 3500);
+      console.log('[KaliteX] Form ' + (mod === 'model' ? 'taşındı: ' : 'aktarıldı: ' + kaldir + ' → ') + yeni.id);
+    } catch (e) {
+      console.warn('[KaliteX] Taşıma yapılamadı:', kxSunucuHatasi(e).message);
+      if (_tsm === t) { t.mesgul = false; kxTsmHataGoster(e); }
+    }
+  }
+
+  // ── Son taşımayı / aktarmayı geri al ──
+  function kxGeriAlinabilir() {
+    const id = window.kfCurrentSaveId;
+    if (!isEditor() || !id || currentPage !== 'kalite-formu') return false;
+    const f = kfGetForms().find(x => x.id === id);
+    const g = (kfFormGetTasima(f) || {}).gecmis;
+    const son = Array.isArray(g) ? g[g.length - 1] : null;
+    return !!(f && son && Date.parse(son.zaman) === new Date(f.updatedAt || f.savedAt).getTime());
+  }
+  async function kxGeriAlAc() {
+    if (!isEditor() || currentPage !== 'kalite-formu') return;
+    const id = window.kfCurrentSaveId;
+    if (!id) return;
+    if (!navigator.onLine) { kfToast('📴 Bu işlem için internet bağlantısı gerekli.'); return; }
+    if (kfHasUnsavedChanges() && !window.confirm('Formda kaydedilmemiş değişiklikler var. Geri alınırsa bu değişiklikler kaybolur.\n\nDevam edilsin mi?')) return;
+    tsmKapat();
+    const jeton = ++_kxTsmJeton;
+    tsmYukleniyor('Geri alma hazırlanıyor…');
+    try {
+      await kxKayitBekle();
+      const r = await kxSunucuFormu(id);
+      if (jeton !== _kxTsmJeton) return;
+      const g = kxGecmis(r), son = g[g.length - 1];
+      if (!son) throw new Error('KX_GECMIS_YOK');
+      if (Date.parse(son.zaman) !== Date.parse(r.updated_at)) throw new Error('KX_SONRADAN_DEGISTI');
+      _tsm = { tur: 'geri', satir: r, giris: son, onay: '', beklenen: kxSeriNo(r.name) + ' GERİ AL', plan: true };
+      kxGeriAlCiz();
+    } catch (e) {
+      if (jeton !== _kxTsmJeton) return;
+      tsmHata(e);
+    }
+  }
+  function kxGeriAlCiz() {
+    const t = _tsm;
+    if (!t || t.tur !== 'geri') return;
+    tsmYeni();
+    const esc = kfHEsc, g = t.giris, e = kfSatirdanKayit(t.satir);
+    const ne = g.tur === 'aktarma'
+      ? `<li>“<b>${esc(g.kaynak_ad || '')}</b>” (${esc(g.kaynak_model || '')}) yeniden ayrı form olur — aktarmadan önceki hâliyle.</li><li>Bu form aktarmadan önceki hâline döner.</li>`
+      : `<li>Form yeniden <b>${esc(g.once_model || '')}</b> modeline döner${g.once_ad && g.once_ad !== e.name ? `; adı “${esc(g.once_ad)}” olur` : ''}.</li><li>Taşımada formdan çıkan maddeler ve fotoğraflar geri gelir.</li>`;
+    tsmAc(`<div class="tsm-bas"><b>↩ Son işlemi geri al</b><button type="button" class="tsm-x" onclick="tsmKapat()" aria-label="Kapat">✕</button></div>`
+      + `<div class="tsm-govde"><div id="tsm-hata"></div><div class="tsm-form"><small>Form</small><b>${esc(e.name)}</b><span>${esc(e.modelLabel || '')} · ${esc(kxTsmTarih(g.zaman))}: ${g.tur === 'aktarma' ? 'aktarma' : 'model taşıma'}</span></div>`
+      + `<ul class="tsm-liste">${ne}<li>Şu anki hâl de sunucuda yedeklenir.</li></ul>${kxTsmOnayHtml(t)}</div>`
+      + `<div class="tsm-alt"><button type="button" class="tsm-btn" onclick="tsmKapat()">Vazgeç</button><button type="button" id="tsm-ok" class="tsm-btn tsm-ana" disabled onclick="kxTsmTamam()">↩ Geri al</button></div>`);
+    kxTsmOnayKontrol();
+  }
+  async function kxGeriAlUygula() {
+    const t = _tsm;
+    if (!t || t.tur !== 'geri' || t.mesgul || t.bayat || kxOnayNorm(t.onay) !== kxOnayNorm(t.beklenen)) return;
+    if (!navigator.onLine) { kxTsmHataGoster(new Error('KX_CEVRIMDISI')); return; }
+    t.mesgul = true;
+    kxTsmMesgul(true);
+    const id = t.satir.id, g = t.giris;
+    try {
+      const res = await kxRpcGuvenli('kx_form_geri_al', { p_id: id, p_beklenen: t.satir.updated_at, p_onay: t.onay }, async () => {
+        const r = await kxSunucuSatiri(id);
+        if (!r || kxGecmis(r).some(x => Date.parse(x.zaman) === Date.parse(g.zaman))) return null;
+        const k = g.tur === 'aktarma' && g.kaynak_id ? await kxSunucuSatiri(g.kaynak_id) : null;
+        return { form: r, kaynak: k };
+      });
+      const f = kfSatirdanKayit(res.form);
+      kxYerelYaz(f);
+      if (res.kaynak) {
+        kxYerelYaz(kfSatirdanKayit(res.kaynak));
+        kfSetDeletedIds(kfGetDeletedIds().filter(x => x !== res.kaynak.id));
+      }
+      tsmKapat();
+      kfDoLoad(f.id);
+      kfToast('↩ Geri alındı' + (res.kaynak ? ' — “' + res.kaynak.name + '” yeniden ayrı form' : ''), 3500);
+      console.log('[KaliteX] Taşıma geri alındı: ' + f.id + (res.kaynak ? ' (+' + res.kaynak.id + ')' : ''));
+    } catch (e) {
+      console.warn('[KaliteX] Geri alınamadı:', kxSunucuHatasi(e).message);
+      if (_tsm === t) { t.mesgul = false; kxTsmHataGoster(e); }
+    }
+  }
+
+  // ── Model seçicide başka model seçildi (düzenleyici, formda veri var) ──
+  function kxModelDegisSor(modelId) {
+    const m = KH_MODELS.find(x => x.id === modelId);
+    const yeniBos = () => { tsmKapat(); window._kxYeniBosOnay = true; selectModel(modelId); };
+    if (!m) { yeniBos(); return; }
+    tsmKapat();
+    tsmYeni();
+    const esc = kfHEsc;
+    const bosModel = !khGetModelParams(modelId).length;
+    let govde = '', sec = '';
+    if (window.kfCurrentSaveId) {
+      govde = `<p class="tsm-p"><b>${esc(window.kfCurrentSaveName)}</b> formu <b>${esc(window.kfCurrentModelLabel || '')}</b> modelinde kayıtlı. Ne yapmak istiyorsunuz?</p>`;
+      const engel = m.eski ? 'Eski modele taşınamaz.' : bosModel ? m.label + ' modeline havuzda henüz madde atanmamış; taşınamaz.' : '';
+      if (!engel) sec += tsmSecenek('↪', 'Bu formu ' + m.label + ' modeline taşı', 'Model yanlış seçildiyse. Maddeler KOD ile eşleşir · önizlemeli', () => kxTasiAc({ hedefModel: modelId }));
+      sec += tsmSecenek('＋', 'Yeni boş ' + m.label + ' formu', 'Başka makine. Bu form olduğu gibi kalır', yeniBos);
+      if (engel) govde += `<div class="tsm-not">${esc(engel)}</div>`;
+    } else {
+      const p = kxTasimaPlanModel({ data: window.kfData || [], photos: window.kfPhotos || [], status: window.kfStatus, name: '', modelId: window.kfCurrentModel }, modelId);
+      const dolu = kfFormProgress(window.kfData).filled;
+      govde = `<p class="tsm-p">Formda kaydedilmemiş veriler var (${dolu} dolu madde). Ne yapmak istiyorsunuz?</p>`;
+      if (!bosModel) {
+        sec += tsmSecenek('↪', 'Verileri ' + m.label + ' formuna taşı', p.doluTasinan + ' dolu madde geçer' + (p.gidenDolu.length ? ' · ' + p.gidenDolu.length + ' madde bu modelde yok (cihazda yedeklenir)' : ''), () => kxYerelTasi(modelId));
+      }
+      sec += tsmSecenek('＋', 'Yeni boş ' + m.label + ' formu', 'Önce bu form adlandırılıp kaydedilir', yeniBos);
+      if (bosModel) govde += `<div class="tsm-not">${esc(m.label)} modeline havuzda henüz madde atanmamış.</div>`;
+    }
+    tsmAc(`<div class="tsm-bas"><b>Model: ${esc(window.kfCurrentModelLabel || '')} → ${esc(m.label)}</b><button type="button" class="tsm-x" onclick="tsmKapat()" aria-label="Kapat">✕</button></div>`
+      + `<div class="tsm-govde">${govde}<div class="kxm-choices">${sec}</div></div><div class="tsm-alt"><button type="button" class="tsm-btn" onclick="tsmKapat()">Vazgeç</button></div>`);
+  }
+  // Kaydedilmemiş formun verilerini ekranda yeni modele taşı (sunucuya bir şey yazılmaz)
+  function kxYerelTasi(modelId) {
+    tsmKapat();
+    const m = KH_MODELS.find(x => x.id === modelId);
+    if (!m || currentPage !== 'kalite-formu') return;
+    const p = kxTasimaPlanModel({ data: window.kfData || [], photos: window.kfPhotos || [], status: window.kfStatus, name: '', modelId: window.kfCurrentModel }, modelId);
+    // Yeni modelde olmayan dolu maddeler kaybolmasın: önceki hâl cihazda yedeklenir
+    if (p.gidenDolu.length) kxEskiKopyaSakla(Object.assign(kxEkranKaydi(), { id: 'yerel-' + kfGenId(), name: window.kfCurrentSaveName || ('Kaydedilmemiş ' + (window.kfCurrentModelLabel || '') + ' formu') }), 'YEREL_TASIMA');
+    const tut = { notes: window.kfNotes, status: window.kfStatus, timing: window.kfTiming, devices: window.kfDevices, akim3: window.kfAkim3, photos: window.kfPhotos || [] };
+    kfLoadModel(modelId); // KOD ile eşleştirir; notları ve ekleri sıfırlar — aşağıda geri konur
+    const hedefKod = new Set((window.kfData || []).filter(kxParamSatir).map(kxKod));
+    window.kfNotes = tut.notes; window.kfStatus = tut.status; window.kfTiming = tut.timing; window.kfDevices = tut.devices; window.kfAkim3 = tut.akim3;
+    window.kfPhotos = tut.photos.filter(ph => !kxFotoKod(ph) || hedefKod.has(kxFotoKod(ph)));
+    kfNotesUpdateBadge();
+    const tb = document.getElementById('kf-tbody');
+    if (tb && typeof window.kfBuildRows === 'function') tb.innerHTML = window.kfBuildRows();
+    kfToast('✓ Veriler ' + m.label + ' formuna taşındı' + (p.gidenDolu.length ? ' — ' + p.gidenDolu.length + ' madde bu modelde yoktu (Yükle → Eski kopyalar)' : ''), 3500);
+  }
+
+  // ── Eski kopya (sunucunun reddettiği kayıt): cihazda yedeklenir, kullanıcıya anlatılır ──
+  const KX_ESKI_KOPYA_LS = 'kx_eski_kopyalar';
+  const KX_EK_SEBEP = {
+    KX_SILINMIS_FORM: 'form başka cihazda silinmiş / aktarılmış',
+    KX_ESKI_KOPYA: 'form başka cihazda taşınmış / aktarılmış',
+    KX_MODEL_KILITLI: 'model yalnızca “Formu taşı” ile değişir',
+    YEREL_TASIMA: 'model değiştirilmeden önceki hâli',
+    EKRAN: 'ekrandaki kaydedilmemiş hâli'
+  };
+  function kxEskiKopyalar() { try { const a = JSON.parse(localStorage.getItem(KX_ESKI_KOPYA_LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  const kxEkAnahtar = x => (x && x.kopya ? x.kopya.id + '|' + (x.kopya.updatedAt || '') : '');
+  function kxEkYaz(a) {
+    // Yer yoksa en eski yedekler bırakılır; yine sığmazsa false
+    a = a.slice(0, 20);
+    while (a.length) {
+      try { localStorage.setItem(KX_ESKI_KOPYA_LS, JSON.stringify(a)); return true; }
+      catch (e) { if (a.length === 1) break; a.pop(); }
+    }
+    if (!a.length) { try { localStorage.removeItem(KX_ESKI_KOPYA_LS); return true; } catch (e) { /* yoksay */ } }
+    return false;
+  }
+  function kxEskiKopyaSakla(entry, sebep) {
+    const kayit = { kopya: JSON.parse(JSON.stringify(entry)), sebep, zaman: new Date().toISOString() };
+    const key = kxEkAnahtar(kayit);
+    return kxEkYaz([kayit, ...kxEskiKopyalar().filter(x => kxEkAnahtar(x) !== key)]);
+  }
+  // Ekrandaki form (kfDoSave'in kaydedeceği hâl)
+  function kxEkranKaydi() {
+    const now = new Date().toISOString();
+    const proje = currentPage === 'proje-formu' || (window.kfCurrentProject && !window.kfCurrentModel);
+    const once = kfGetForms().find(f => f.id === window.kfCurrentSaveId);
+    return {
+      id: window.kfCurrentSaveId, name: window.kfCurrentSaveName || '',
+      modelId: proje ? ('proje:' + (window.kfCurrentProject || '')) : (window.kfCurrentModel || ''),
+      modelLabel: proje ? (window.kfCurrentProjectLabel || '') : (window.kfCurrentModelLabel || ''),
+      savedAt: (once && once.savedAt) || now, updatedAt: now,
+      data: JSON.parse(JSON.stringify(window.kfData || [])),
+      notes: JSON.parse(JSON.stringify(window.kfNotes || { aksilikler: [], revizeler: [] })),
+      status: window.kfStatus || 'taslak',
+      photos: JSON.parse(JSON.stringify(window.kfPhotos || [])),
+      sure: JSON.parse(JSON.stringify(window.kfTiming || {})),
+      cihazlar: kxCihazSnapshot(window.kfDevices, now),
+      ...(window.kfAkim3 ? { akim3: true } : {})
+    };
+  }
+  function kxBosForm() {
+    window.kfCurrentSaveId = null; window.kfCurrentSaveName = '';
+    ['kf-save-name', 'pf-save-name'].forEach(sid => { const s = document.getElementById(sid); if (s) s.style.display = 'none'; });
+    window.kfData = [];
+    if (currentPage === 'proje-formu' && window.kfCurrentProject) kfLoadProject(window.kfCurrentProject);
+    else if (currentPage === 'kalite-formu' && window.kfCurrentModel) kfLoadModel(window.kfCurrentModel);
+  }
+  async function kxEskiKopyaIsle(entry, h) {
+    const sebep = h.message;
+    console.warn('[KaliteX] Sunucu eski kopyayı reddetti (' + sebep + '): ' + entry.id);
+    if (!kxEskiKopyaSakla(entry, sebep)) { kxEskiKopyaBildir({ ad: entry.name, model: entry.modelLabel, sebep, yedeklenemedi: true }); return; }
+    const formSayfasi = () => currentPage === 'kalite-formu' || currentPage === 'proje-formu';
+    const acik = () => window.kfCurrentSaveId === entry.id && formSayfasi();
+    // Ekranda kaydedilmemiş değişiklik varsa o hâl de yedeklenir
+    const ekraniYedekle = () => { if (kfHasUnsavedChanges()) kxEskiKopyaSakla(kxEkranKaydi(), 'EKRAN'); };
+    let detay = {};
+    try { detay = h.details ? JSON.parse(h.details) : {}; } catch (e) { detay = {}; }
+    if (sebep === 'KX_SILINMIS_FORM') {
+      kfSvForms(kfGetForms().filter(f => f.id !== entry.id));
+      let hedef = null;
+      if (detay && detay.islem === 'aktarildi' && detay.hedef_id) {
+        try { const r = await kxSunucuSatiri(detay.hedef_id); if (r) { hedef = kfSatirdanKayit(r); kxYerelYaz(hedef); } } catch (e) { /* yoksay */ }
+      }
+      if (acik()) {
+        ekraniYedekle();
+        if (hedef && currentPage === 'kalite-formu') kfDoLoad(hedef.id); else kxBosForm();
+      }
+      kxEskiKopyaBildir({ ad: entry.name, model: entry.modelLabel, sebep, islem: detay && detay.islem, hedefAd: hedef ? hedef.name : '', hedefModel: hedef ? hedef.modelLabel : '' });
+      return;
+    }
+    // KX_ESKI_KOPYA / KX_MODEL_KILITLI: sunucudaki güncel hâl cihaza alınır
+    let r = null;
+    try { r = await kxSunucuSatiri(entry.id); } catch (e) { /* yoksay */ }
+    if (r) {
+      const yeni = kfSatirdanKayit(r);
+      kxYerelYaz(yeni);
+      if (acik()) { ekraniYedekle(); kfDoLoad(yeni.id); }
+    }
+    kxEskiKopyaBildir({ ad: entry.name, model: entry.modelLabel, sebep, yuklendi: !!r });
+  }
+  // Bildirimler toplanır: pencere açıkken gelen yeni ret aynı listeye eklenir (öncekinin üstüne yazılmaz)
+  let _kxEkBildirim = [], _kxEkZaman = null, _kxEkGorunen = [];
+  function kxEskiKopyaBildir(o) {
+    _kxEkBildirim.push(o);
+    clearTimeout(_kxEkZaman);
+    _kxEkZaman = setTimeout(() => {
+      const u0 = document.getElementById('kx-tsm-uyari');
+      const acik = !!(u0 && u0.style.display === 'flex' && u0.dataset.tur === 'eski-kopya');
+      const anahtar = x => [x.ad, x.model, x.sebep, x.islem, x.yedeklenemedi].join('|');
+      const l = [];
+      (acik ? _kxEkGorunen : []).concat(_kxEkBildirim).forEach(x => { if (!l.some(y => anahtar(y) === anahtar(x))) l.push(x); });
+      _kxEkBildirim = [];
+      _kxEkGorunen = l;
+      const esc = kfHEsc;
+      const satir = x => {
+        const ad = `“<b>${esc(x.ad || 'Form')}</b>”${x.model ? ' (' + esc(x.model) + ')' : ''}`;
+        if (x.yedeklenemedi) return `<li>${ad}: cihazda yer kalmadığı için yedeklenemedi; cihazdaki kopya olduğu gibi duruyor (silinmedi).</li>`;
+        if (x.sebep === 'KX_SILINMIS_FORM') {
+          const hedef = x.hedefAd ? `“<b>${esc(x.hedefAd)}</b>”${x.hedefModel ? ' (' + esc(x.hedefModel) + ')' : ''} formuna aktarılmış` : 'başka bir forma aktarılmış';
+          return `<li>${ad}: bu form başka bir cihazda ${x.islem === 'aktarildi' ? hedef : 'silinmiş'}.</li>`;
+        }
+        if (x.sebep === 'KX_MODEL_KILITLI') return `<li>${ad}: formun modeli yalnızca “Formu taşı” ile değiştirilebilir${x.yuklendi ? '; sunucudaki güncel hâli yüklendi' : ''}.</li>`;
+        return `<li>${ad}: bu form başka bir cihazda taşınmış ya da aktarılmış${x.yuklendi ? '; sunucudaki güncel hâli yüklendi' : ''}.</li>`;
+      };
+      const yedekli = l.some(x => !x.yedeklenemedi);
+      tsmUyari(`<div class="tsm-bas"><b>⚠️ Bu cihazdaki eski kopya kaydedilmedi</b></div><div class="tsm-govde"><ul class="tsm-liste">${l.map(satir).join('')}</ul>`
+        + (yedekli ? '<p class="tsm-not">Bu cihazdaki kopya silinmedi: <b>Yükle → Kaydedilemeyen eski kopyalar</b> bölümünde duruyor. İsterseniz ayrı form olarak geri yükleyip “Formu taşı / aktar” ile asıl forma aktarabilirsiniz.</p>' : '')
+        + '</div>');
+      const u1 = document.getElementById('kx-tsm-uyari');
+      if (u1) u1.dataset.tur = 'eski-kopya';
+    }, 400);
+  }
+  // Yükle penceresi: kaydedilemeyen eski kopyalar (yalnızca bu cihazda)
+  function kxEskiKopyaKutu() {
+    const a = kxEskiKopyalar().filter(x => x && x.kopya);
+    if (!a.length) return '';
+    const esc = kfHEsc;
+    const items = a.map(x => {
+      const k = x.kopya, pr = kfFormProgress(kfFormGetRows(k)), key = kxEkAnahtar(x);
+      return `<div class="tsm-ek-i"><div><b>${esc(k.name || 'Form')}</b><small>${esc(k.modelLabel || '')} · ${pr.filled}/${pr.total} dolu · ${esc(kxTsmTarih(x.zaman))} · ${esc(KX_EK_SEBEP[x.sebep] || x.sebep || '')}</small></div>`
+        + `<button type="button" class="tsm-ek-geri" onclick="kxEskiKopyaGeriYukle(${kxJsArg(key)})">Ayrı form olarak geri yükle</button><button type="button" onclick="kxEskiKopyaSil(${kxJsArg(key)})">Sil</button></div>`;
+    }).join('');
+    return `<div class="tsm-ek"><button type="button" class="tsm-ek-bas" onclick="this.parentNode.classList.toggle('ac')"><span>⚠️ Kaydedilemeyen eski kopyalar (${a.length})</span><span>▾</span></button><div class="tsm-ek-l">`
+      + '<div class="tsm-not">Sunucunun kabul etmediği (form başka cihazda taşınmış, aktarılmış ya da silinmiş) bu cihazdaki kopyalar. Geri yüklenen kopya ayrı bir form olur.</div>'
+      + items + '</div></div>';
+  }
+  async function kxEskiKopyaGeriYukle(key) {
+    if (!isEditor()) { kfToast('Salt okunur modda kayıt yapılamaz.'); return; }
+    const a = kxEskiKopyalar(), x = a.find(y => kxEkAnahtar(y) === key);
+    if (!x) return;
+    const k = x.kopya, now = new Date().toISOString(), ek = ' (YEDEK)';
+    const ad0 = String(k.name || 'FORM').trim() || 'FORM';
+    const ad = ad0.length + ek.length <= 60 ? ad0 + ek : ad0.slice(0, 60 - ek.length).trim() + ek;
+    const entry = Object.assign({}, k, { id: kfGenId(), name: ad, savedAt: now, updatedAt: now });
+    delete entry.tasima;
+    delete entry.synced;
+    const forms = kfGetForms();
+    forms.push(entry);
+    kfSvForms(forms);
+    kxEkYaz(a.filter(y => y !== x));
+    if (navigator.onLine) await kfSbUpsertForm(entry);
+    kfToast('✓ “' + ad + '” ayrı form olarak geri yüklendi', 3000);
+    kfShowLoadModal();
+  }
+  function kxEskiKopyaSil(key) {
+    const a = kxEskiKopyalar(), x = a.find(y => kxEkAnahtar(y) === key);
+    if (!x) return;
+    if (!window.confirm('“' + ((x.kopya && x.kopya.name) || 'Form') + '” eski kopyası bu cihazdan silinsin mi?\n(Sunucudaki formlar etkilenmez.)')) return;
+    kxEkYaz(a.filter(y => y !== x));
+    kfShowLoadModal();
+  }
+
+  // ── Kaydederken seri no uyarısı (aynı makine için ikinci form) ──
+  function kxSeriUyari(name, ayni) {
+    tsmKapat();
+    tsmYeni();
+    const esc = kfHEsc;
+    const kayipYok = !kfHasUnsavedWork();
+    const birlesir = isEditor() && navigator.onLine && currentPage === 'kalite-formu' && !window._kfPendingModelId && !window._kfPendingProjectId
+      && ayni.some(f => !String(f.modelId || '').startsWith('proje:'));
+    const kart = f => {
+      const pr = kfFormProgress(kfFormGetRows(f));
+      return `<div class="tsm-ek-i"><div><b>${esc(f.name)}</b><small>${esc(f.modelLabel || '')} · ${pr.filled}/${pr.total} dolu · 📷 ${kfFormGetPhotos(f).length} · ${esc(kxTsmTarih(f.updatedAt || f.savedAt))}</small></div>`
+        + (kayipYok ? tsmLink('Bu formu aç', () => { tsmKapat(); kfModalClose(); window._kfPendingModelId = null; window._kfPendingProjectId = null; kfDoLoad(f.id); }) : '') + '</div>';
+    };
+    const kaynak = ayni.filter(f => !String(f.modelId || '').startsWith('proje:'))
+      .sort((a, b) => new Date(b.updatedAt || b.savedAt) - new Date(a.updatedAt || a.savedAt))[0];
+    tsmAc(`<div class="tsm-bas"><b>⚠️ ${esc(kxSeriNo(name))} seri numaralı form zaten var</b><button type="button" class="tsm-x" onclick="tsmKapat()" aria-label="Kapat">✕</button></div>`
+      + `<div class="tsm-govde"><p class="tsm-p">Aynı makine için ikinci bir form kaydedilmek üzere. Kayıtlı form${ayni.length > 1 ? 'lar' : ''}:</p>${ayni.map(kart).join('')}`
+      + (birlesir ? '<p class="tsm-not">“Kaydet ve birleştir”: bu form kaydedilir, ardından iki formu birleştirme penceresi açılır (maddeler KOD ile eşleşir, önizlemeli; yön değiştirilebilir).</p>' : '')
+      + '</div><div class="tsm-alt"><button type="button" class="tsm-btn" onclick="tsmKapat()">Vazgeç</button>'
+      + '<button type="button" class="tsm-btn" onclick="kxSeriAyri()">Yine de ayrı form kaydet</button>'
+      + (birlesir ? `<button type="button" class="tsm-btn tsm-ana" onclick="tsmCb(${_tsmCb.push(() => kxSeriBirlestir(name, kaynak.id)) - 1})">Kaydet ve birleştir…</button>` : '')
+      + '</div>');
+  }
+  function kxSeriAyri() { tsmKapat(); window._fnkbSeriOnay = true; fnkbConfirm(); }
+  async function kxSeriBirlestir(name, kaynakId) {
+    tsmKapat();
+    await kfDoSave(name, window._fnkbForceNew);
+    const hedefId = window.kfCurrentSaveId;
+    if (!hedefId || hedefId === kaynakId) return;
+    kxTasiAc({ kaynakId, hedefId, mod: 'aktar' });
+  }
+
+  // ── Formun üstündeki şerit: son taşıma / aktarma (Geri al) ve ad ↔ model uyuşmazlığı ──
+  const KX_SERIT_GIZLI = 'kx_serit_gizli';
+  function kxSeritGizli() { try { const a = JSON.parse(localStorage.getItem(KX_SERIT_GIZLI) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function kxSeritGizle(k) {
+    try { localStorage.setItem(KX_SERIT_GIZLI, JSON.stringify([k, ...kxSeritGizli().filter(x => x !== k)].slice(0, 200))); } catch (e) { /* yoksay */ }
+    kxTasimaSeritCiz();
+  }
+  function kxTasimaSeritCiz() {
+    const el = document.getElementById('kf-tasima-serit');
+    if (!el) return;
+    const esc = kfHEsc, id = window.kfCurrentSaveId;
+    let h = '';
+    if (currentPage === 'kalite-formu' && window.kfCurrentModel && id) {
+      const gizli = kxSeritGizli();
+      const g = window.kfTasima && Array.isArray(window.kfTasima.gecmis) ? window.kfTasima.gecmis : [];
+      const son = g[g.length - 1];
+      if (son && !gizli.includes(id + '|' + son.zaman)) {
+        const ne = son.tur === 'aktarma'
+          ? `“${esc(son.kaynak_ad || '')}” (${esc(son.kaynak_model || '')}) bu forma aktarıldı`
+          : `${esc(son.once_model || '')} → <b>${esc(son.model || '')}</b> modeline taşındı`;
+        h += `<div class="tsm-serit gri" id="tsm-serit-gecmis"><span>↪ ${esc(kxTsmTarih(son.zaman))}: ${ne}</span>`
+          + (kxGeriAlinabilir() ? '<button type="button" onclick="kxGeriAlAc()">↩ Geri al</button>' : '')
+          + `<button type="button" class="tsm-sx" title="Gizle" aria-label="Gizle" onclick="kxSeritGizle(${kxJsArg(id + '|' + son.zaman)})">✕</button></div>`;
+      }
+      if (isEditor()) {
+        const ad = window.kfCurrentSaveName || '';
+        const am = kxAddakiModel(ad);
+        const curRe = kxEtiketRe(window.kfCurrentModelLabel || '');
+        if (am && am.id !== window.kfCurrentModel && !am.eski && !(curRe && curRe.test(ad)) && !gizli.includes(id + '|ad|' + am.id)) {
+          h += `<div class="tsm-serit sari" id="tsm-serit-ad"><span>⚠️ Form adında <b>${esc(am.label)}</b> yazıyor, form <b>${esc(window.kfCurrentModelLabel || '')}</b> modelinde.</span>`
+            + `<button type="button" onclick="kxTasiAc({hedefModel:${kxJsArg(am.id)}})">Modeli düzelt…</button>`
+            + `<button type="button" class="tsm-sx" title="Gizle" aria-label="Gizle" onclick="kxSeritGizle(${kxJsArg(id + '|ad|' + am.id)})">✕</button></div>`;
+        }
+      }
+    }
+    if (el.innerHTML !== h) el.innerHTML = h;
+  }
+
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .tsm-ov{position:fixed;inset:0;background:rgba(17,24,39,.5);z-index:10044;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;}
+    .tsm-ov.tsm-ov-ust{z-index:10055;}
+    .tsm{background:#fff;border-radius:14px;width:min(560px,100%);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.25);overflow:hidden;}
+    .tsm-bas{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 10px;border-bottom:1px solid #f3f4f6;flex-shrink:0;}
+    .tsm-bas b{font-size:15px;font-weight:800;color:#111827;line-height:1.3;}
+    .tsm-x{border:none;background:none;font-size:18px;cursor:pointer;color:#6b7280;padding:4px 6px;line-height:1;font-family:inherit;}
+    .tsm-govde{padding:12px 16px;overflow:auto;flex:1;min-height:0;font-size:13px;color:#374151;}
+    .tsm-alt{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:10px 16px 14px;border-top:1px solid #f3f4f6;flex-shrink:0;}
+    .tsm-btn{border:1.5px solid #e5e7eb;background:#fff;color:#374151;border-radius:9px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .tsm-btn:disabled{opacity:.55;cursor:not-allowed;}
+    .tsm-btn.tsm-ana{background:#dc2626;border-color:#dc2626;color:#fff;}
+    .tsm-btn.tsm-ana:disabled{background:#fca5a5;border-color:#fca5a5;opacity:1;}
+    .tsm-form{display:flex;flex-direction:column;gap:2px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-bottom:10px;}
+    .tsm-form small,.tsm-l{font-size:10.5px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;}
+    .tsm-l{display:block;margin:2px 0 6px;}
+    .tsm-form b{font-size:13px;color:#111827;word-break:break-word;}
+    .tsm-form span{font-size:11.5px;color:#6b7280;}
+    .tsm-sek{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-bottom:12px;}
+    .tsm-sek button{border:none;background:#fff;padding:9px 6px;font-size:12.5px;font-weight:800;color:#6b7280;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .tsm-sek button+button{border-left:1.5px solid #e5e7eb;}
+    .tsm-sek button.on{background:#111827;color:#fff;}
+    .tsm-sat{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+    .tsm-sat .tsm-l{margin:0;}
+    .tsm-msec{border:1.5px solid #99f6e4;color:#0f766e;background:#fff;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;}
+    .tsm-aday{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;border:1.5px solid #e5e7eb;background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer;font-family:inherit;}
+    .tsm-aday b{font-size:12.5px;color:#111827;word-break:break-word;}
+    .tsm-aday span{font-size:11px;color:#6b7280;}
+    .tsm-aday.on{border-color:#dc2626;background:#fef2f2;box-shadow:inset 0 0 0 1px #dc2626;}
+    .tsm-diger{border:none;background:none;color:#2563eb;font-weight:800;font-size:12px;cursor:pointer;padding:4px 0 8px;font-family:inherit;}
+    .tsm-ara{width:100%;box-sizing:border-box;border:1.5px solid #d1d5db;border-radius:9px;padding:8px 10px;font-size:14px;font-family:inherit;margin:0 0 6px;}
+    .tsm-ok{font-size:13px;font-weight:800;color:#111827;margin:4px 0 6px;}
+    .tsm-liste{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-direction:column;gap:5px;}
+    .tsm-liste li{font-size:12.5px;line-height:1.45;background:#f9fafb;border-radius:8px;padding:6px 9px;}
+    .tsm-liste li.kirmizi{background:#fef2f2;color:#b91c1c;}
+    .tsm-kirmizi{color:#b91c1c;font-weight:700;}
+    .tsm-kod{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;background:#e5e7eb;color:#111827;border-radius:4px;padding:0 4px;margin:1px 2px;}
+    .tsm-sari{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:10px;line-height:1.5;}
+    .tsm-uyar{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:10px;line-height:1.5;}
+    .tsm-hata{background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;border-radius:10px;padding:9px 11px;font-size:12.5px;margin-bottom:10px;line-height:1.5;font-weight:600;}
+    .tsm-not{font-size:12px;color:#6b7280;margin:4px 0 8px;line-height:1.5;}
+    .tsm-p{margin:0 0 10px;line-height:1.5;}
+    .tsm-link{border:none;background:none;color:#2563eb;font-weight:800;cursor:pointer;padding:0;font-family:inherit;font-size:inherit;text-decoration:underline;}
+    .tsm-yon{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin:6px 0 10px;}
+    .tsm-yon>div{display:flex;flex-direction:column;gap:1px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:7px 9px;min-width:0;}
+    .tsm-yon small{font-size:10px;font-weight:800;color:#6b7280;text-transform:uppercase;}
+    .tsm-yon b{font-size:12px;color:#111827;word-break:break-word;}
+    .tsm-yon span{font-size:11px;color:#6b7280;}
+    .tsm-takas{border:1.5px solid #e5e7eb;background:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;cursor:pointer;font-family:inherit;padding:0;}
+    .tsm-cak{border:1px solid #fde68a;background:#fffbeb;border-radius:9px;padding:6px 8px;margin-bottom:6px;}
+    .tsm-cak-k{font-size:12px;color:#374151;margin-bottom:5px;line-height:1.4;}
+    .tsm-cak-s{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+    .tsm-cak-s button{border:1.5px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 8px;font-size:12px;font-weight:700;color:#374151;cursor:pointer;font-family:inherit;text-align:left;word-break:break-word;}
+    .tsm-cak-s button small{display:block;font-size:10px;font-weight:700;opacity:.7;}
+    .tsm-cak-s button.on{border-color:#111827;background:#111827;color:#fff;}
+    .tsm-hepsi{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;font-size:12px;font-weight:700;color:#6b7280;}
+    .tsm-hepsi button{border:1.5px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:800;color:#374151;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .tsm-hepsi button.on{border-color:#111827;background:#111827;color:#fff;}
+    .tsm-cb{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin:2px 0 10px;cursor:pointer;line-height:1.45;}
+    .tsm-cb input{margin-top:2px;width:16px;height:16px;flex-shrink:0;accent-color:#dc2626;}
+    .tsm-cb b{word-break:break-word;}
+    .tsm-onay{border-top:1px dashed #e5e7eb;padding-top:10px;margin-top:4px;}
+    .tsm-onay label{display:block;font-size:12.5px;color:#374151;margin-bottom:6px;line-height:1.6;}
+    .tsm-onay label b{font-family:ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border-radius:5px;padding:1px 6px;color:#111827;white-space:nowrap;}
+    .tsm-onay-i{width:100%;box-sizing:border-box;border:1.5px solid #d1d5db;border-radius:9px;padding:9px 11px;font-size:16px;font-family:inherit;text-transform:uppercase;}
+    .tsm-onay-i:focus{outline:none;border-color:#dc2626;}
+    .tsm-onay-i.tamam{border-color:#16a34a;background:#f0fdf4;}
+    .tsm-yuk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0;color:#6b7280;font-size:13px;}
+    .tsm-yuk .kxm-spin{margin:0;}
+    .tsm .kxm-choices{margin-top:4px;}
+    .tsm .kxm-choice b{text-align:center;}
+    /* Form üstündeki şerit */
+    .tsm-serit-kutu{flex-shrink:0;}
+    .tsm-serit{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.45;margin-bottom:8px;}
+    .tsm-serit.gri{background:#f9fafb;border:1px solid #e5e7eb;color:#4b5563;}
+    .tsm-serit.sari{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;}
+    .tsm-serit>span{flex:1;min-width:0;}
+    .tsm-serit button{border:1.5px solid currentColor;background:#fff;color:inherit;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+    .tsm-serit button.tsm-sx{border:none;background:none;font-size:14px;padding:2px 6px;opacity:.6;}
+    @media(max-width:900px){ .tsm-serit{margin:0 6px 6px;} }
+    /* Yükle penceresi: kaydedilemeyen eski kopyalar · seri uyarısı kartları */
+    .tsm-ek{border:1.5px solid #fcd34d;background:#fffbeb;border-radius:10px;margin-bottom:10px;}
+    .tsm-ek-bas{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:none;background:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:#92400e;cursor:pointer;font-family:inherit;text-align:left;}
+    .tsm-ek-l{display:none;padding:0 10px 10px;flex-direction:column;gap:6px;}
+    .tsm-ek.ac .tsm-ek-l{display:flex;}
+    .tsm-ek-i{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:7px 9px;margin-bottom:6px;}
+    .tsm-ek .tsm-ek-i{border-color:#fde68a;margin-bottom:0;}
+    .tsm-ek-i>div{flex:1;min-width:160px;display:flex;flex-direction:column;gap:1px;}
+    .tsm-ek-i b{font-size:12.5px;color:#111827;word-break:break-word;}
+    .tsm-ek-i small{font-size:11px;color:#6b7280;}
+    .tsm-ek-i button:not(.tsm-link){border:1.5px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;color:#374151;}
+    .tsm-ek-i button.tsm-ek-geri{border-color:#16a34a;color:#15803d;}
+  </style>`);
+
+  // ═════════════════════════════════════════════════════════════════════════
   // GÖRSEL — "⋯" menüsü, Yükle penceresinde arama
   // ═════════════════════════════════════════════════════════════════════════
   function kxMenuAc(btn, items) {
@@ -10655,9 +11771,12 @@
   function kxMenuDisari(e) { const m = document.getElementById('kx-menu'); if (m && !m.contains(e.target)) kxMenuKapat(); }
   function kxMenuKapat() { document.getElementById('kx-menu')?.remove(); document.removeEventListener('pointerdown', kxMenuDisari, true); }
   function kfFormMenu(btn) {
-    kxMenuAc(btn, [
-      ['📄', 'Farklı kaydet (kopya)', () => handleFormAction('save-as')],
-    ]);
+    const l = [['📄', 'Farklı kaydet (kopya)', () => handleFormAction('save-as')]];
+    if (currentPage === 'kalite-formu' && isEditor()) {
+      l.push(['↪', 'Formu taşı / aktar…', () => kxTasiAc({})]);
+      if (kxGeriAlinabilir()) l.push(['↩', 'Son taşımayı geri al…', () => kxGeriAlAc()]);
+    }
+    kxMenuAc(btn, l);
   }
 
   window._kfmDurum = '';
@@ -11381,7 +12500,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v33'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v34'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
